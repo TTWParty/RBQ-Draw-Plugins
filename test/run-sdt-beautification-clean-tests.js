@@ -88,6 +88,49 @@ test('cleanSdtStoryText strips HTML/CSS/JS status bars, Base64 images, MVU block
 
     // Plain text with math < > and Chinese brackets stays untouched
     assert.equal(ctx.cleanSdtStoryText('如果 a < b 且 c > d，她轻声说：《走吧》。'), '如果 a < b 且 c > d，她轻声说：《走吧》。');
+
+    // Literal <script> mention inside prose must NOT wipe the rest of the story
+    assert.equal(ctx.cleanSdtStoryText('他在黑板上写下 <script> 两个字，然后转身继续讲课。'), '他在黑板上写下 <script> 两个字，然后转身继续讲课。');
+
+    // Unlabeled ``` html/style status block and extra Chinese meta tags are stripped
+    const bareFenceStory = [
+        '<thinking_process>推演</thinking_process>',
+        '<mvu_update>hp=99</mvu_update>',
+        '她拉开窗帘望向街角。',
+        '```\n<style>.panel{color:#fff}</style><div class="panel">地点：公寓</div>\n```',
+        '<small_summary>本楼摘要</small_summary>',
+    ].join('\n');
+    assert.equal(ctx.cleanSdtStoryText(bareFenceStory), '她拉开窗帘望向街角。');
+});
+
+test('collectCharacterCardInfo also supports keyed-object character_book.entries', () => {
+    const cleanSlice = slice('    const SDT_TEXT_FILTER = Object.freeze(', '    function buildRequestPayload(');
+    const cardSlice = slice('    function collectCharacterCardInfo(', '    // References for standalone manga');
+    const card = {
+        name: 'Mei',
+        description: '黑发红瞳少女。',
+        data: {
+            character_book: {
+                entries: {
+                    '0': { keys: [], constant: false, enabled: true, content: '绿灯无词条备注不注入' },
+                    '1': { keys: [], constant: true, enabled: true, content: '校服为水手服。' },
+                    '2': { keys: ['图书馆'], constant: false, enabled: true, content: '戴金丝眼镜。' },
+                },
+            },
+        },
+    };
+    const ctx = vm.createContext({
+        RBQ: { api: { getContext: () => ({ characterId: 0, characters: [card], name1: '你', powerUserSettings: {} }) } },
+        getStore: () => ({ injectCharacterCard: true, characterMemoryEnabled: true }),
+        getActiveChatCharacters: c => [c.characters[0]],
+        getCharacterProfile: () => null,
+        debugInfo() {},
+    });
+    vm.runInContext(cleanSlice, ctx);
+    vm.runInContext(cardSlice, ctx);
+    const list = ctx.collectCharacterCardInfo('两人在图书馆自习。', []);
+    assert.equal(list.length, 1);
+    assert.deepEqual([...list[0].characterBookEntries.map(e => e.content)], ['校服为水手服。', '戴金丝眼镜。']);
 });
 
 test('collectCharacterCardInfo strips beautification without truncating real lore and honors ST constant flag', () => {

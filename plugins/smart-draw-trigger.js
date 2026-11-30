@@ -25,7 +25,7 @@
     const sdtPreviousApi = { ...RBQ.api };
 
     const PLUGIN_NAME = '智能生图触发器 (Smart Draw Trigger)';
-    const PLUGIN_VERSION = '6.5.56';
+    const PLUGIN_VERSION = '6.5.57';
     const STORAGE_KEY = '_smartDrawTrigger';
     const ALT_STORAGE_KEY = '_smartDrawTriggerSettings';
     const CARD_CLASS = 'rbq-sdt-card';
@@ -4679,33 +4679,33 @@ ${activeRegistrySection}`;
                 const description = cleanCard(char.description || char.data?.description || '');
 
                 const charBookEntries = [];
-                const entries = char.data?.character_book?.entries || char.character_book?.entries;
-                if (Array.isArray(entries)) {
-                    for (const entry of entries) {
-                        const isDisable = entry.disable === true;
-                        const isEnabled = entry.enabled !== false;
-                        if (!isDisable && isEnabled) {
-                            let keys = [];
-                            if (Array.isArray(entry.keys)) {
-                                keys = entry.keys;
-                            } else if (typeof entry.key === 'string') {
-                                keys = entry.key.split(',').map(k => k.trim()).filter(Boolean);
-                            } else if (Array.isArray(entry.key)) {
-                                keys = entry.key;
-                            }
+                const rawEntries = char.data?.character_book?.entries || char.character_book?.entries;
+                const entries = Array.isArray(rawEntries) ? rawEntries : (rawEntries && typeof rawEntries === 'object' ? Object.values(rawEntries) : []);
+                for (const entry of entries) {
+                    if (!entry || typeof entry !== 'object') continue;
+                    const isDisable = entry.disable === true;
+                    const isEnabled = entry.enabled !== false;
+                    if (!isDisable && isEnabled) {
+                        let keys = [];
+                        if (Array.isArray(entry.keys)) {
+                            keys = entry.keys;
+                        } else if (typeof entry.key === 'string') {
+                            keys = entry.key.split(',').map(k => k.trim()).filter(Boolean);
+                        } else if (Array.isArray(entry.key)) {
+                            keys = entry.key;
+                        }
 
-                            // 对齐酒馆 V2/V3 世界书规则：仅蓝灯常驻 (constant === true) 或命中关键词的启用词条才注入，避免无关键词的脚本/备注/前端模板被全量拉入；同时清洗其中的 HTML/CSS/JS/Base64 前端美化代码（不截断正常设定内容）。
-                            const isConstant = entry.constant === true;
-                            const isMatched = isConstant || (keys.length > 0 && keys.some(k => k && allContextText.includes(k.toLowerCase())));
-                            if (!isMatched) continue;
+                        // 对齐酒馆 V2/V3 世界书规则：仅蓝灯常驻 (constant === true) 或命中关键词的启用词条才注入，避免无关键词的脚本/备注/前端模板被全量拉入；同时清洗其中的 HTML/CSS/JS/Base64 前端美化代码（不截断正常设定内容）。
+                        const isConstant = entry.constant === true;
+                        const isMatched = isConstant || (keys.length > 0 && keys.some(k => k && allContextText.includes(k.toLowerCase())));
+                        if (!isMatched) continue;
 
-                            const content = cleanCard(entry.content || '');
-                            if (content) {
-                                charBookEntries.push({
-                                    keys,
-                                    content
-                                });
-                            }
+                        const content = cleanCard(entry.content || '');
+                        if (content) {
+                            charBookEntries.push({
+                                keys,
+                                content
+                            });
                         }
                     }
                 }
@@ -4790,14 +4790,15 @@ ${activeRegistrySection}`;
             }
 
             const name = String(char.name || '').trim();
-            const description = String(char.description || char.data?.description || '').trim();
+            const cleanCard = typeof cleanSdtCardText === 'function' ? cleanSdtCardText : (s => String(s || '').trim());
+            const description = cleanCard(char.description || char.data?.description || '');
             const charBookEntries = [];
-            const entries = char.data?.character_book?.entries || char.character_book?.entries;
-            if (Array.isArray(entries)) {
-                for (const entry of entries) {
-                    if (entry.disable !== true && entry.enabled !== false && entry.content) {
-                        charBookEntries.push(String(entry.content).trim());
-                    }
+            const rawEntries = char.data?.character_book?.entries || char.character_book?.entries;
+            const entries = Array.isArray(rawEntries) ? rawEntries : (rawEntries && typeof rawEntries === 'object' ? Object.values(rawEntries) : []);
+            for (const entry of entries) {
+                if (entry && entry.disable !== true && entry.enabled !== false && entry.content) {
+                    const cleaned = cleanCard(entry.content);
+                    if (cleaned) charBookEntries.push(cleaned);
                 }
             }
 
@@ -7534,13 +7535,17 @@ ${getCharacterMemoryTagSpecification()}
         });
 
         const budget = Math.max(500, Number(store.lorebookBudget) || 8000);
+        const cleanLore = typeof cleanSdtCardText === 'function' ? cleanSdtCardText : (s => String(s || '').trim());
         let totalLen = 0;
-        const budgeted = afterGroup.filter(entry => {
-            const len = (entry.content || '').length;
-            if (totalLen + len > budget) return false;
+        const budgeted = [];
+        for (const entry of afterGroup) {
+            const cleanedContent = cleanLore(entry.content || '');
+            if (!cleanedContent) continue;
+            const len = cleanedContent.length;
+            if (totalLen + len > budget) continue;
             totalLen += len;
-            return true;
-        });
+            budgeted.push(cleanedContent === entry.content ? entry : { ...entry, content: cleanedContent });
+        }
 
         debugInfo(`世界书匹配: ${afterGroup.length} 条激活, ${budgeted.length} 条入选 (预算 ${totalLen}/${budget} 字符)`);
         return budgeted;
@@ -12407,7 +12412,8 @@ SCHEMA:
     const SDT_TEXT_FILTER = Object.freeze({ keep: ['content'], strip: ['build', 'critique', 'choices', 'time', 'usersetting'] });
     const SDT_HTML_BLOCK_CLOSE_RE = /<\/(?:div|p|section|article|header|footer|nav|aside|main|tr|li|dd|dt|h[1-6]|blockquote|figure|figcaption|pre|summary)\s*>|<br\s*\/?>|<hr\s*\/?>/gi;
     const SDT_HTML_TAG_RE = /<\/?(?:!doctype|html|body|meta|link|div|span|p|section|article|header|footer|nav|aside|main|figure|figcaption|table|thead|tbody|tfoot|tr|td|th|colgroup|col|ul|ol|li|dl|dt|dd|h[1-6]|font|center|b|strong|i|em|u|s|del|ins|mark|small|sub|sup|blockquote|pre|code|a|img|button|input|label|form|select|option|textarea|progress|meter|audio|video|source|picture|hr|br|wbr|summary|details)(?:\s[^<>]*?)?\/?>/gi;
-    const SDT_STATUS_META_BLOCK_RE = /<(update_?variable|variables?|stat_?data|gamestate|status_?bar|status_?panel|status_?box|status_?block|status|hud|disclaimer|system_note|ooc|memory_?update|summary_?block|statusplaceholderimpl)(?:\s[^>]*)?>[\s\S]*?<\/\1\s*>/gi;
+    const SDT_STATUS_META_BLOCK_RE = /<(update_?variable|var_?update|variables?|stat_?data|gamestate|status_?bar|status_?panel|status_?box|status_?block|status_?update|state_?update|status|hud|mvu(?:_?update)?|disclaimer|system_note|ooc|memory_?update|memory_?summary|small_?summary|summary_?block|statusplaceholderimpl)(?:\s[^>]*)?>[\s\S]*?<\/\1\s*>/gi;
+    const SDT_BARE_HTML_FENCE_RE = /```[ \t]*\r?\n([ \t]*(?:<!doctype\s+html|<html\b|<head\b|<style\b|<script\b|<svg\b|<div\b|<table\b|<update_?variable\b|<status\b)[\s\S]*?)(?:```|$)/gi;
 
     function stripHtmlLayoutTags(text) {
         if (!text || !text.includes('<')) return text;
@@ -12435,29 +12441,32 @@ SCHEMA:
         s = s.replace(/<!--[\s\S]*?-->/g, '');
         s = s.replace(/\{\{\/\/[\s\S]*?\}\}/g, '');
         s = s.replace(/<%[\s\S]*?%>/g, '');
-        // 3. 剥离前端代码/媒体块与 MVU 状态栏变量块
+        // 3. 剥离前端代码/媒体块与 MVU 状态栏变量块（未闭合的 <style>/<script> 仅在尾部呈明显代码块特征时截断，不误伤正文中提及 "<script>" 词本身）
         s = s.replace(/<(style|script|svg|iframe|canvas|template|noscript|head)(?:\s[^>]*)?>[\s\S]*?<\/\1\s*>/gi, '');
-        s = s.replace(/<(?:style|script)(?:\s[^>]*)?>[\s\S]*$/gi, '');
+        s = s.replace(/<(?:style|script)(?:\s[^>]*)?>\s*(?:[\s\S]*\{[\s\S]*|[\s\S]{200,})$/gi, '');
         s = s.replace(SDT_STATUS_META_BLOCK_RE, '');
         s = s.replace(/<StatusPlaceHolderImpl(?:\s[^>]*)?\/?>/gi, '');
         if (stripDetails) {
             s = s.replace(/<details(?:\s[^>]*)?>[\s\S]*?<\/details\s*>/gi, '');
         }
-        // 4. 剥离纯样式/脚本代码块；html 代码块优先整块移除，若楼层正文全部写在 html 块内则仅提取去标签后的可读文本
+        // 4. 剥离纯样式/脚本代码块；html 代码块（含未标注语言的 HTML 围栏）优先整块移除，若楼层正文全部写在 html 块内则仅提取去标签后的可读文本
         s = s.replace(/```[ \t]*(?:css|scss|less|javascript|js|typescript|ts|svg|ejs)\b[^\n]*\n[\s\S]*?(?:```|$)/gi, '');
-        if (/```[ \t]*html?\b/i.test(s)) {
-            const withoutHtmlFence = s.replace(/```[ \t]*html?\b[^\n]*\n[\s\S]*?(?:```|$)/gi, '');
-            const remainingText = stripHtmlLayoutTags(withoutHtmlFence).replace(/\s+/g, '').trim();
-            if (!allowHtmlTextFallback || remainingText.length >= 5) {
-                s = withoutHtmlFence;
-            } else {
-                s = s.replace(/```[ \t]*html?\b[^\n]*\n([\s\S]*?)(?:```|$)/gi, (_, inner) => {
-                    return String(inner || '')
-                        .replace(/<(style|script|svg|iframe|canvas|template|noscript|head)(?:\s[^>]*)?>[\s\S]*?<\/\1\s*>/gi, '')
-                        .replace(/<!--[\s\S]*?-->/g, '');
-                });
-            }
-        }
+        const stripOrUnwrapHtmlFence = (input, fenceRe) => {
+            fenceRe.lastIndex = 0;
+            if (!fenceRe.test(input)) return input;
+            fenceRe.lastIndex = 0;
+            const withoutFence = input.replace(fenceRe, '');
+            const remainingText = stripHtmlLayoutTags(withoutFence).replace(/\s+/g, '').trim();
+            if (!allowHtmlTextFallback || remainingText.length >= 5) return withoutFence;
+            fenceRe.lastIndex = 0;
+            return input.replace(fenceRe, (_, inner) => {
+                return String(inner || '')
+                    .replace(/<(style|script|svg|iframe|canvas|template|noscript|head)(?:\s[^>]*)?>[\s\S]*?<\/\1\s*>/gi, '')
+                    .replace(/<!--[\s\S]*?-->/g, '');
+            });
+        };
+        s = stripOrUnwrapHtmlFence(s, /```[ \t]*html?\b[^\n]*\n([\s\S]*?)(?:```|$)/gi);
+        s = stripOrUnwrapHtmlFence(s, SDT_BARE_HTML_FENCE_RE);
         // 5. 清除行内 HTML 排版/样式壳标签（如 <div style="...">），保留其中可读文字
         s = stripHtmlLayoutTags(s);
         return s.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
@@ -12476,7 +12485,7 @@ SCHEMA:
         const strip = (Array.isArray(f.strip) ? f.strip : SDT_TEXT_FILTER.strip).map(sanitizeTag).filter(Boolean);
         let s = raw;
         if (s.includes('<')) {
-            s = s.replace(/<(think(?:_nya~?)?|thinking|thought|thoughts|cot|reasoning|analysis|scratchpad|reflection)(?:\s[^>]*)?>[\s\S]*?<\/\1\s*>/gi, '');
+            s = s.replace(/<(think(?:_nya~?)?|thinking(?:_process)?|thought|thoughts|inner_thoughts|pre_think|cot|reasoning|analysis|scratchpad|reflection|outline|self_check)(?:\s[^>]*)?>[\s\S]*?<\/\1\s*>/gi, '');
             for (const t of strip) {
                 s = s.replace(new RegExp(`<${t}(?:\\s[^>]*)?>[\\s\\S]*?</${t}\\s*>`, 'gi'), '');
             }
@@ -13812,6 +13821,12 @@ SCHEMA:
             const logLabel = typeof PLUGIN_NAME !== 'undefined' ? PLUGIN_NAME : 'Smart Draw Trigger';
             console.info(`[${logLabel}] 📊 输入体积估算: ${usageSummary.line}`);
         }
+        const attachUsageToErr = (err) => {
+            if (usageSummary && err && typeof err === 'object' && !err.requestUsageSummary) {
+                err.requestUsageSummary = usageSummary.line;
+            }
+            return err;
+        };
 
         const tryToolsSafetyJsonFallback = async (detail, origErr) => {
             if (!reqBody.tools || !store.lorebookWafRetry || forceJsonMode) throw origErr;
@@ -13860,7 +13875,7 @@ SCHEMA:
                     forceJsonMode: true, _preparedRequest: reusablePrepared,
                 });
             }
-            throw apiErr;
+            throw attachUsageToErr(apiErr);
         }
         if (!response.ok) {
             const errText = await response.text();
@@ -13872,7 +13887,7 @@ SCHEMA:
                 assertMangaRequestContext(requestContext);
                 return await callOpenAiCompatible(messageId, trigger, { signal, retryWithoutLorebook: true, promptSnapshot: layeredSnapshot, forceJsonMode });
             }
-            const httpErr = new Error(`tagger API 请求失败: HTTP ${response.status} ${errText}`);
+            const httpErr = attachUsageToErr(new Error(`tagger API 请求失败: HTTP ${response.status} ${errText}`));
             if (store.lorebookWafRetry && isInputWafHttpError && reqBody.tools && !forceJsonMode) {
                 return await tryToolsSafetyJsonFallback(`HTTP ${response.status}`, httpErr);
             }
@@ -15879,6 +15894,7 @@ SCHEMA:
                     errorCode: error.code || '',
                     errorCategory: getTaggerErrorCategory({ reason: error.message || String(error),
                         errorCode: error.code || '', rawOutput: error.rawOutput || '' }),
+                    requestUsageSummary: error.requestUsageSummary || '',
                     rawOutput: formattedDebugTrace
                 });
             }
@@ -20614,6 +20630,8 @@ SCHEMA:
     RBQ.api.getReorganizedUserMessage = getReorganizedUserMessage;
     RBQ.api.getStore = getStore;
     RBQ.api.isMangaContextPreset = isMangaContextPreset;
+    RBQ.api.cleanSdtStoryText = cleanSdtStoryText;
+    RBQ.api.cleanSdtCardText = cleanSdtCardText;
 
     RBQ.api.openLorebookSearchModal = (initialSourceId = 'all', onSelectEntry = null, initialMainCategory = 'all') => {
         return openLorebookSearchModal(initialSourceId, onSelectEntry, initialMainCategory);

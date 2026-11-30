@@ -19,7 +19,7 @@
         const PLUGIN_NAME = '漫画模式 (Manga Mode)';
         const STORAGE_KEY = '_mangaMode';
         const SDT_KEY = '_smartDrawTrigger';
-        const VERSION = '1.9.47';
+        const VERSION = '1.9.48';
         // Dispose a previous instance before mounting its replacement. Preserve
         // the user's mode choice during a reload; explicit uninstall restores SDT.
         RBQ.api.mangaProtocol?.cleanup?.({ preserveEnabled: true });
@@ -4969,10 +4969,14 @@ ${isToolMode
             const recent = chat.slice(-3);
             const lines = recent.map(m => {
                 const name = m.name || (m.is_user ? '你' : '角色');
-                const cleanMes = (m.mes || '')
-                    .replace(/<[^>]+>/g, '')
-                    .replace(/```[\s\S]*?```/g, '')
-                    .trim();
+                const cleanMes = typeof RBQ.api?.cleanSdtStoryText === 'function'
+                    ? RBQ.api.cleanSdtStoryText(m.mes || '')
+                    : String(m.mes || '')
+                        .replace(/data:(?:image|audio|video|font|application)\/[a-z0-9.+-]+;base64,[a-z0-9+/=\s]{64,}/gi, '')
+                        .replace(/<(style|script|svg|iframe|details|update_?variable|think(?:_nya~?)?|thinking)(?:\s[^>]*)?>[\s\S]*?<\/\1\s*>/gi, '')
+                        .replace(/```[\s\S]*?```/g, '')
+                        .replace(/<[^>]+>/g, '')
+                        .trim();
                 return cleanMes ? `【${name}】${cleanMes}` : '';
             }).filter(Boolean);
             return lines.join('\n\n');

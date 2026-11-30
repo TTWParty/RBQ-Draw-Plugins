@@ -25,7 +25,7 @@
     const sdtPreviousApi = { ...RBQ.api };
 
     const PLUGIN_NAME = '智能生图触发器 (Smart Draw Trigger)';
-    const PLUGIN_VERSION = '6.5.55';
+    const PLUGIN_VERSION = '6.5.56';
     const STORAGE_KEY = '_smartDrawTrigger';
     const ALT_STORAGE_KEY = '_smartDrawTriggerSettings';
     const CARD_CLASS = 'rbq-sdt-card';
@@ -2943,7 +2943,7 @@ Zimage 擅长理解复杂的英文长句和语境。
         customUrl: '',
         customApiKey: '',
         customApiKeyHeader: 'Authorization',
-        contextCount: 5,
+        contextCount: 3,
         markers: '[draw]\n[画图]',
         targetRole: 'assistant',
         debugToast: false,
@@ -3268,6 +3268,12 @@ Zimage 擅长理解复杂的英文长句和语境。
                 store.postProcessRole = 'user_append';
             }
             store.rbqV23Migrated = 1;
+        }
+        if (!store.contextCount3Migrated) {
+            if (Number(store.contextCount) === 5) {
+                store.contextCount = 3;
+            }
+            store.contextCount3Migrated = 1;
         }
 
         if (!store.geminiJailbreakPreset || store.geminiJailbreakPreset === 'ny_gemini' || store.geminiJailbreakPreset === 'ny_kami') {
@@ -4662,6 +4668,7 @@ ${activeRegistrySection}`;
             const allContextText = [...(recentMessages || []).map(m => m.content || ''), currentMes || ''].join('\n').toLowerCase();
             const infoList = [];
 
+            const cleanCard = typeof cleanSdtCardText === 'function' ? cleanSdtCardText : (s => String(s || '').trim());
             for (const char of activeChars) {
                 const name = char.name;
                 const profile = getCharacterProfile(name);
@@ -4669,7 +4676,7 @@ ${activeRegistrySection}`;
                     continue;
                 }
 
-                const description = String(char.description || char.data?.description || '').trim();
+                const description = cleanCard(char.description || char.data?.description || '');
 
                 const charBookEntries = [];
                 const entries = char.data?.character_book?.entries || char.character_book?.entries;
@@ -4687,11 +4694,12 @@ ${activeRegistrySection}`;
                                 keys = entry.key;
                             }
 
-                            // 保留上下文匹配筛选；命中的启用词条完整注入，不截断内容或条数。
-                            const isMatched = keys.length === 0 || keys.some(k => k && allContextText.includes(k.toLowerCase()));
+                            // 对齐酒馆 V2/V3 世界书规则：仅蓝灯常驻 (constant === true) 或命中关键词的启用词条才注入，避免无关键词的脚本/备注/前端模板被全量拉入；同时清洗其中的 HTML/CSS/JS/Base64 前端美化代码（不截断正常设定内容）。
+                            const isConstant = entry.constant === true;
+                            const isMatched = isConstant || (keys.length > 0 && keys.some(k => k && allContextText.includes(k.toLowerCase())));
                             if (!isMatched) continue;
 
-                            const content = String(entry.content || '').trim();
+                            const content = cleanCard(entry.content || '');
                             if (content) {
                                 charBookEntries.push({
                                     keys,
@@ -4714,7 +4722,7 @@ ${activeRegistrySection}`;
 
             // 同步读取酒馆当前用户人设 (Persona)，供第三人称同框或镜面/自拍等场景参考未建档主角设定
             const userName = String(ctx?.name1 || '').trim();
-            const personaDesc = String(ctx?.powerUserSettings?.persona_description || '').trim();
+            const personaDesc = cleanCard(ctx?.powerUserSettings?.persona_description || '');
             if (userName && personaDesc) {
                 const userProfile = typeof getCharacterProfile === 'function' ? getCharacterProfile(userName) : null;
                 const alreadyArchived = store.characterMemoryEnabled && String(userProfile?.baseTags || '').trim();
@@ -10743,7 +10751,11 @@ SCHEMA:
         const isError = !!result?.isError;
         const defaultReason = isError ? 'Tagger 请求或解析过程发生异常' : '日常闲聊/独白/无视觉变化，模型判定无需生图';
         const reason = getTaggerDebugReason(result) || defaultReason;
-        const rawOutput = String(result?.rawOutput || '').trim();
+        const usageLine = String(result?.requestUsageSummary || '').trim();
+        const rawOutput = [
+            usageLine ? `【本次输入体积估算】\n${usageLine}` : '',
+            String(result?.rawOutput || '').trim(),
+        ].filter(Boolean).join('\n\n');
 
         // 如果是报错状态，或者用户开启了调试模式，则直接展示详情框
         const isDebugEnabled = !!store.showTaggerDebug || isError;
@@ -12393,27 +12405,128 @@ SCHEMA:
     }
 
     const SDT_TEXT_FILTER = Object.freeze({ keep: ['content'], strip: ['build', 'critique', 'choices', 'time', 'usersetting'] });
+    const SDT_HTML_BLOCK_CLOSE_RE = /<\/(?:div|p|section|article|header|footer|nav|aside|main|tr|li|dd|dt|h[1-6]|blockquote|figure|figcaption|pre|summary)\s*>|<br\s*\/?>|<hr\s*\/?>/gi;
+    const SDT_HTML_TAG_RE = /<\/?(?:!doctype|html|body|meta|link|div|span|p|section|article|header|footer|nav|aside|main|figure|figcaption|table|thead|tbody|tfoot|tr|td|th|colgroup|col|ul|ol|li|dl|dt|dd|h[1-6]|font|center|b|strong|i|em|u|s|del|ins|mark|small|sub|sup|blockquote|pre|code|a|img|button|input|label|form|select|option|textarea|progress|meter|audio|video|source|picture|hr|br|wbr|summary|details)(?:\s[^<>]*?)?\/?>/gi;
+    const SDT_STATUS_META_BLOCK_RE = /<(update_?variable|variables?|stat_?data|gamestate|status_?bar|status_?panel|status_?box|status_?block|status|hud|disclaimer|system_note|ooc|memory_?update|summary_?block|statusplaceholderimpl)(?:\s[^>]*)?>[\s\S]*?<\/\1\s*>/gi;
+
+    function stripHtmlLayoutTags(text) {
+        if (!text || !text.includes('<')) return text;
+        const hadTag = SDT_HTML_TAG_RE.test(text);
+        SDT_HTML_TAG_RE.lastIndex = 0;
+        if (!hadTag) return text;
+        return text
+            .replace(SDT_HTML_BLOCK_CLOSE_RE, '\n')
+            .replace(SDT_HTML_TAG_RE, '')
+            .replace(/&nbsp;/gi, ' ')
+            .replace(/&lt;/gi, '<')
+            .replace(/&gt;/gi, '>')
+            .replace(/&quot;/gi, '"')
+            .replace(/&#39;/gi, "'")
+            .replace(/&amp;/gi, '&');
+    }
+
+    function stripSdtBeautification(text, { stripDetails = false, allowHtmlTextFallback = false } = {}) {
+        const raw = String(text ?? '');
+        if (!raw) return '';
+        let s = raw;
+        // 1. 剥离内嵌 Base64 媒体/字体数据（单张内嵌图常达数万～十几万 token）
+        s = s.replace(/data:(?:image|audio|video|font|application)\/[a-z0-9.+-]+;base64,[a-z0-9+/=\s]{64,}/gi, '');
+        // 2. 剥离 HTML 注释、酒馆注释宏 {{//...}} 与 EJS/MVU 模板脚本 <%...%>
+        s = s.replace(/<!--[\s\S]*?-->/g, '');
+        s = s.replace(/\{\{\/\/[\s\S]*?\}\}/g, '');
+        s = s.replace(/<%[\s\S]*?%>/g, '');
+        // 3. 剥离前端代码/媒体块与 MVU 状态栏变量块
+        s = s.replace(/<(style|script|svg|iframe|canvas|template|noscript|head)(?:\s[^>]*)?>[\s\S]*?<\/\1\s*>/gi, '');
+        s = s.replace(/<(?:style|script)(?:\s[^>]*)?>[\s\S]*$/gi, '');
+        s = s.replace(SDT_STATUS_META_BLOCK_RE, '');
+        s = s.replace(/<StatusPlaceHolderImpl(?:\s[^>]*)?\/?>/gi, '');
+        if (stripDetails) {
+            s = s.replace(/<details(?:\s[^>]*)?>[\s\S]*?<\/details\s*>/gi, '');
+        }
+        // 4. 剥离纯样式/脚本代码块；html 代码块优先整块移除，若楼层正文全部写在 html 块内则仅提取去标签后的可读文本
+        s = s.replace(/```[ \t]*(?:css|scss|less|javascript|js|typescript|ts|svg|ejs)\b[^\n]*\n[\s\S]*?(?:```|$)/gi, '');
+        if (/```[ \t]*html?\b/i.test(s)) {
+            const withoutHtmlFence = s.replace(/```[ \t]*html?\b[^\n]*\n[\s\S]*?(?:```|$)/gi, '');
+            const remainingText = stripHtmlLayoutTags(withoutHtmlFence).replace(/\s+/g, '').trim();
+            if (!allowHtmlTextFallback || remainingText.length >= 5) {
+                s = withoutHtmlFence;
+            } else {
+                s = s.replace(/```[ \t]*html?\b[^\n]*\n([\s\S]*?)(?:```|$)/gi, (_, inner) => {
+                    return String(inner || '')
+                        .replace(/<(style|script|svg|iframe|canvas|template|noscript|head)(?:\s[^>]*)?>[\s\S]*?<\/\1\s*>/gi, '')
+                        .replace(/<!--[\s\S]*?-->/g, '');
+                });
+            }
+        }
+        // 5. 清除行内 HTML 排版/样式壳标签（如 <div style="...">），保留其中可读文字
+        s = stripHtmlLayoutTags(s);
+        return s.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+    }
+
+    function cleanSdtCardText(text) {
+        return stripSdtBeautification(text, { stripDetails: false, allowHtmlTextFallback: false });
+    }
 
     function cleanSdtStoryText(text, filter = null) {
         const raw = String(text ?? '');
-        if (!raw || !raw.includes('<')) return raw;
+        if (!raw) return '';
         const f = filter && typeof filter === 'object' ? filter : SDT_TEXT_FILTER;
         const sanitizeTag = t => String(t).replace(/[^\w:-]/g, '');
         const keep = (Array.isArray(f.keep) ? f.keep : SDT_TEXT_FILTER.keep).map(sanitizeTag).filter(Boolean);
         const strip = (Array.isArray(f.strip) ? f.strip : SDT_TEXT_FILTER.strip).map(sanitizeTag).filter(Boolean);
-        let s = raw.replace(/<(think(?:_nya~?)?|thinking)(?:\s[^>]*)?>[\s\S]*?<\/\1\s*>/gi, '');
-        for (const t of strip) {
-            s = s.replace(new RegExp(`<${t}(?:\\s[^>]*)?>[\\s\\S]*?</${t}\\s*>`, 'gi'), '');
+        let s = raw;
+        if (s.includes('<')) {
+            s = s.replace(/<(think(?:_nya~?)?|thinking|thought|thoughts|cot|reasoning|analysis|scratchpad|reflection)(?:\s[^>]*)?>[\s\S]*?<\/\1\s*>/gi, '');
+            for (const t of strip) {
+                s = s.replace(new RegExp(`<${t}(?:\\s[^>]*)?>[\\s\\S]*?</${t}\\s*>`, 'gi'), '');
+            }
+            for (const t of keep) {
+                const parts = [...s.matchAll(new RegExp(`<${t}(?:\\s[^>]*)?>([\\s\\S]*?)(?:</${t}\\s*>|$)`, 'gi'))]
+                    .map(m => stripSdtBeautification(m[1], { stripDetails: true, allowHtmlTextFallback: true }))
+                    .filter(Boolean);
+                if (parts.length) return parts.join('\n\n');
+            }
         }
-        for (const t of keep) {
-            const parts = [...s.matchAll(new RegExp(`<${t}(?:\\s[^>]*)?>([\\s\\S]*?)(?:</${t}\\s*>|$)`, 'gi'))]
-                .map(m => m[1].trim())
-                .filter(Boolean);
-            if (parts.length) return parts.join('\n\n');
+        return stripSdtBeautification(s, { stripDetails: true, allowHtmlTextFallback: true });
+    }
+
+    function estimateSdtTokens(text) {
+        const str = String(text || '');
+        if (!str) return 0;
+        let cjk = 0;
+        for (let i = 0; i < str.length; i++) {
+            const code = str.charCodeAt(i);
+            if (code >= 0x2e80 && code <= 0x9fff || code >= 0xf900 && code <= 0xfaff || code >= 0xac00 && code <= 0xd7af) cjk++;
         }
-        if (s === raw) return raw;
-        s = s.replace(/\n{3,}/g, '\n\n').trim();
-        return s || raw;
+        const other = str.length - cjk;
+        return Math.ceil(cjk * 0.7 + other / 3.8);
+    }
+
+    function buildSdtUsageSummary(fullSystemPrompt, payload, reqBody, rawCurrentLen = 0) {
+        const curText = String(payload?.currentMessage?.content || '');
+        const recList = Array.isArray(payload?.recentMessages) ? payload.recentMessages : [];
+        const recText = recList.map(m => String(m?.content || '')).join('\n');
+        const cardJson = payload?.characterCardInfo ? JSON.stringify(payload.characterCardInfo) : (payload?.characterCardInfo_base64 || '');
+        const cardEntries = Array.isArray(payload?.characterCardInfo)
+            ? payload.characterCardInfo.reduce((sum, c) => sum + (Array.isArray(c?.characterBookEntries) ? c.characterBookEntries.length : 0), 0)
+            : 0;
+        const loreJson = payload?.lorebook ? JSON.stringify(payload.lorebook) : (payload?.lorebook_base64 || '');
+        const sysText = String(fullSystemPrompt || '');
+        const toolsJson = reqBody?.tools ? JSON.stringify(reqBody.tools) : '';
+        const messagesJson = reqBody?.messages ? JSON.stringify(reqBody.messages) : '';
+        const totalChars = messagesJson.length + toolsJson.length;
+        const totalTok = estimateSdtTokens(messagesJson) + estimateSdtTokens(toolsJson);
+        const strippedChars = rawCurrentLen > curText.length ? (rawCurrentLen - curText.length) : 0;
+        const parts = [
+            `总计 ~${totalTok} tok (${totalChars}字)`,
+            `系统规则 ${sysText.length}字(~${estimateSdtTokens(sysText)}t)`,
+            `当前楼 ${curText.length}字(~${estimateSdtTokens(curText)}t${strippedChars > 0 ? `, 已净化-${strippedChars}字` : ''})`,
+            `前文${recList.length}楼 ${recText.length}字(~${estimateSdtTokens(recText)}t)`,
+        ];
+        if (cardJson.length > 0) parts.push(`角色卡${Array.isArray(payload?.characterCardInfo) ? payload.characterCardInfo.length : 1}张/${cardEntries}条内置书 ${cardJson.length}字(~${estimateSdtTokens(cardJson)}t)`);
+        if (loreJson.length > 0) parts.push(`外挂世界书${Array.isArray(payload?.lorebook) ? payload.lorebook.length : ''}条 ${loreJson.length}字(~${estimateSdtTokens(loreJson)}t)`);
+        if (toolsJson.length > 0) parts.push(`Tools ${toolsJson.length}字(~${estimateSdtTokens(toolsJson)}t)`);
+        return { totalChars, totalTok, strippedChars, line: parts.join(' | ') };
     }
 
     function buildRequestPayload(messageId, trigger, { skipLorebook = false, promptSnapshot = null } = {}) {
@@ -12425,24 +12538,22 @@ SCHEMA:
         if (!current) throw new Error(`未找到当前消息 #${messageId}`);
 
         const rawContent = String(current?.mes || '');
-        if (!rawContent.trim() || (!isMangaRequest(store) && rawContent.trim().length < 5)) {
-            throw new Error(`消息 #${messageId} 正文内容为空或尚未生成，无法提取分镜`);
-        }
         const cleanedCurrentContent = cleanSdtStoryText(rawContent);
-
-        const recentMessages = RBQ.api.getRecentMessages(messageId, store.contextCount)
-            .filter(item => !isMangaRequest(store) || item.id == null || Number(item.id) < Number(messageId))
-            .map(item => ({
-            id: item.id,
-            role: item.is_user ? 'user' : 'assistant',
-            name: item.name,
-            content: cleanSdtStoryText(item.mes),
-        }));
-        if (recentMessages.length) {
-            const last = recentMessages[recentMessages.length - 1];
-            if (Number(last.id) === Number(messageId)) last.content = cleanedCurrentContent;
+        if (!cleanedCurrentContent.trim() || (!isMangaRequest(store) && cleanedCurrentContent.trim().length < 5)) {
+            throw new Error(`消息 #${messageId} 正文内容为空或仅含美化/元信息，无法提取分镜`);
         }
-        const lorebook = skipLorebook ? [] : collectMatchedLorebookEntries(current.mes, recentMessages, messageId, layeredSnapshot?.storeSnapshot);
+
+        const effectiveContextCount = Math.max(1, Number(store.contextCount) || 3);
+        const recentMessages = RBQ.api.getRecentMessages(messageId, effectiveContextCount)
+            .filter(item => item && (item.id == null || Number(item.id) < Number(messageId)))
+            .map(item => ({
+                id: item.id,
+                role: item.is_user ? 'user' : 'assistant',
+                name: item.name,
+                content: cleanSdtStoryText(item.mes),
+            }))
+            .filter(item => item.content);
+        const lorebook = skipLorebook ? [] : collectMatchedLorebookEntries(cleanedCurrentContent, recentMessages, messageId, layeredSnapshot?.storeSnapshot);
 
         const minSeg = Number(store.minSegments) || 0;
         const photoGroupMatches = cleanedCurrentContent.match(/\[(?:图组|插画|照片|分镜|连拍)\s*\d*[^\]]*\]/g) || [];
@@ -12460,7 +12571,7 @@ SCHEMA:
                 content: cleanedCurrentContent,
             },
             recentMessages,
-            contextCount: Number(store.contextCount) || 5,
+            contextCount: effectiveContextCount,
             ...(layeredSnapshot ? {} : isMangaRequest(store) ? {
                 segmentInstruction: ['v_manga_narrative', 'v_manga_v5'].includes(getRequestEnhancedContext(store))
                     ? '通读完整 currentMessage，保留推动剧情的行动、问答、揭示、反应及结果；合并重复描写。先组织连续叙事段与页面内容，再按画面和对白容量决定页数、格数与切分；容量不足应拆页，不截掉结尾。一个 segment 是一张漫画图片；每页明确起止与任务，每格明确相容时刻、人物、动作、文字、位置与面积，page.base 的布局须与 panels[].description 一致。普通插画最少分镜数及图组数量不决定漫画页数。按 outputSchema 直接输出最终 segments/page/panels/characters，说明简短，不输出规划账本。'
@@ -12535,7 +12646,7 @@ SCHEMA:
             }
         }
 
-        const cardInfo = skipLorebook ? [] : collectCharacterCardInfo(current.mes, recentMessages, layeredSnapshot?.storeSnapshot);
+        const cardInfo = skipLorebook ? [] : collectCharacterCardInfo(cleanedCurrentContent, recentMessages, layeredSnapshot?.storeSnapshot);
         if (cardInfo && cardInfo.length > 0) {
             if (store.lorebookBase64) {
                 payload.characterCardInfo_base64 = utf8ToBase64(JSON.stringify(cardInfo));
@@ -12545,6 +12656,8 @@ SCHEMA:
             }
         }
 
+        // 非漫画的 OpenAI / 酒馆接口中，systemPrompt (buildCharacterMemoryPromptModule) 已完整列出档案与衣柜，不再在 user JSON 中重复序列化一遍；漫画模式与 custom HTTP 仍保留。
+        const needsPayloadMemory = isMangaRequest(store) || store.provider === 'custom';
         const profiles = getCharacterProfiles();
         const wardrobeList = Object.entries(profiles)
             .filter(([k, p]) => !isJunkCharacterName(k) && Array.isArray(p.wardrobe) && p.wardrobe.length > 0)
@@ -12552,11 +12665,11 @@ SCHEMA:
                 character: p.displayName || k,
                 wardrobe: p.wardrobe.map(w => ({ name: w.name, outfit: w.outfit, triggers: w.triggers }))
             }));
-        if (store.characterMemoryEnabled && wardrobeList.length > 0) {
+        if (needsPayloadMemory && store.characterMemoryEnabled && wardrobeList.length > 0) {
             payload.characterWardrobes = wardrobeList;
         }
 
-        if (store.characterMemoryEnabled) {
+        if (needsPayloadMemory && store.characterMemoryEnabled) {
             const memoryList = Object.entries(profiles)
                 .filter(([k, p]) => p && !isJunkCharacterName(k) && (p.baseTags || p.currentOutfit))
                 .map(([k, p]) => ({
@@ -12591,7 +12704,7 @@ SCHEMA:
         const promptBundle = layeredSnapshot ? buildLayeredMangaPromptBundle(layeredSnapshot, 'adapt_message', 'story',
             store.provider !== 'custom' && store.toolCallMode ? 'tool' : 'json') : null;
         if (promptBundle) applyLayeredMangaPromptPayload(payload, promptBundle, layeredSnapshot, requestContext);
-        return { payload, rawLorebooks: lorebook, requestContext, ...(promptBundle ? { promptBundle, storeSnapshot: store } : {}) };
+        return { payload, rawLorebooks: lorebook, requestContext, rawCurrentLen: rawContent.length, ...(promptBundle ? { promptBundle, storeSnapshot: store } : {}) };
     }
 
     function getSystemPromptWithPresets(store, hasCardInfo = false, messageId) {
@@ -13619,9 +13732,9 @@ SCHEMA:
         const prepared = (!layeredSnapshot && _preparedRequest)
             ? _preparedRequest
             : buildRequestPayload(messageId, trigger, { skipLorebook: retryWithoutLorebook, promptSnapshot: layeredSnapshot });
-        const { payload, rawLorebooks, requestContext, promptBundle } = prepared;
+        const { payload, rawLorebooks, requestContext, promptBundle, rawCurrentLen } = prepared;
         if (!_preparedRequest) logTaggerPayload('tagger request body', payload);
-        const reusablePrepared = !layeredSnapshot ? { payload, rawLorebooks, requestContext, promptBundle } : null;
+        const reusablePrepared = !layeredSnapshot ? { payload, rawLorebooks, requestContext, promptBundle, rawCurrentLen } : null;
 
         const systemPrompt = promptBundle ? promptBundle.instructionText : getSystemPromptWithPresets(store, !!(payload.characterCardInfo || payload.characterCardInfo_base64), messageId);
         const isOwnPreset = typeof isOwnRuleSystemPreset === 'function'
@@ -13690,6 +13803,14 @@ SCHEMA:
             if (!isStHost && String(modelName || '').toLowerCase().includes('gemini')) {
                 reqBody.stream = true;
             }
+        }
+
+        const usageSummary = typeof buildSdtUsageSummary === 'function'
+            ? buildSdtUsageSummary(fullSystemPrompt, payload, reqBody, rawCurrentLen || 0)
+            : null;
+        if (usageSummary) {
+            const logLabel = typeof PLUGIN_NAME !== 'undefined' ? PLUGIN_NAME : 'Smart Draw Trigger';
+            console.info(`[${logLabel}] 📊 输入体积估算: ${usageSummary.line}`);
         }
 
         const tryToolsSafetyJsonFallback = async (detail, origErr) => {
@@ -14067,6 +14188,9 @@ SCHEMA:
 
         logTaggerPayload('tagger raw response', json);
         const normalized = validateStructuredResult(normalizeTaggerResult(json, rawLorebooks, requestContext.manga ? requestContext : null));
+        if (usageSummary) {
+            normalized.requestUsageSummary = usageSummary.line;
+        }
         logTaggerPayload('tagger normalized result', normalized);
         if (streaks) {
             if (forceJsonMode) {
@@ -17998,7 +18122,7 @@ SCHEMA:
             s.enabled = checked('rbq-sdt-enabled');
             s.mode = val('rbq-sdt-mode');
             s.targetRole = val('rbq-sdt-target-role');
-            s.contextCount = Math.max(1, Math.min(50, Number(val('rbq-sdt-context-count')) || 5));
+            s.contextCount = Math.max(1, Math.min(50, Number(val('rbq-sdt-context-count')) || 3));
             s.enhancedContext = val('rbq-sdt-enhanced-context') || 'off';
             if (isMangaRequest(s) && isMangaContextPreset(s.enhancedContext)) {
                 const mangaStore = RBQ.api.getSettings()?._mangaMode;
@@ -18647,9 +18771,12 @@ SCHEMA:
                     const chat = RBQ.api.getContext()?.chat || [];
                     latestMessageId = chat.length - 1;
                     if (latestMessageId >= 0) {
-                        recentMessages = RBQ.api.getRecentMessages(latestMessageId, store.contextCount).map(item => ({
-                            id: item.id, role: item.is_user ? 'user' : 'assistant', name: item.name, content: item.mes,
-                        }));
+                        const manualCtxCount = Math.max(1, Number(store.contextCount) || 3);
+                        recentMessages = RBQ.api.getRecentMessages(latestMessageId, manualCtxCount)
+                            .map(item => ({
+                                id: item.id, role: item.is_user ? 'user' : 'assistant', name: item.name, content: cleanSdtStoryText(item.mes),
+                            }))
+                            .filter(item => item.content);
                     }
                 } catch (e) {
                     console.warn('[Smart Draw] failed to gather chat context for manual draw', e);
@@ -18675,7 +18802,7 @@ SCHEMA:
                 currentMessage: { role: 'user', name: 'Manual Input', content: description },
                 recentMessages,
                 lorebook,
-                contextCount: useContext ? (Number(store.contextCount) || 5) : 1,
+                contextCount: useContext ? (Number(store.contextCount) || 3) : 1,
                 ...(!isMangaRequest(store) && minSeg > 0 ? { minSegments: minSeg, segmentInstruction: `\u672c\u6b21\u8bf7\u6c42\u8981\u6c42\u81f3\u5c11\u751f\u6210 ${minSeg} \u4e2a segment \u5206\u955c\u3002` } : {}),
                 manualMode: true,
                 manualInstruction: useContext
@@ -18708,7 +18835,7 @@ SCHEMA:
                 manualPayload.characterCardInfo = cardInfo;
             }
 
-            if (store.characterMemoryEnabled) {
+            if (store.characterMemoryEnabled && (isMangaRequest(store) || store.provider === 'custom')) {
                 const manualProfiles = getCharacterProfiles();
                 const memList = Object.entries(manualProfiles)
                     .filter(([k, p]) => p && !isJunkCharacterName(k) && (p.baseTags || p.currentOutfit))

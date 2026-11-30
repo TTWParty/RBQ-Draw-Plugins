@@ -201,7 +201,7 @@ function fixedStudioPage(count) {
             'legacy/json': '1a243c97197e8bf3533c20564dfdc23f2ce87f139ab865320a416a7a1f1cc5d3',
             'legacy/tool': 'aabc2feb34c5f57ed7c1aae53a0dfb71aa2a1906a00bd097409d37228d86f16c' };
         for (const mode of ['structured', 'legacy']) for (const channel of ['custom', 'json', 'tool']) {
-            const h = host(mode, 'v_manga'); Object.assign(h.settings._smartDrawTrigger, { provider: channel === 'custom' ? 'custom' : 'openai', toolCallMode: channel === 'tool' });
+            const h = host(mode, 'v_manga'); Object.assign(h.settings._smartDrawTrigger, { provider: channel === 'custom' ? 'custom' : 'openai', toolCallMode: channel === 'tool', contextCount: 5 });
             let emitted;
             installReply(h, channel, { shouldDraw: true, reason: '完整呈现问答与转场。', segments: pages(mode) }, body => { emitted = JSON.stringify(body); });
             if (channel === 'custom') await h.sdt.callCustomHttp(1, { type: 'auto' }); else await h.sdt.callOpenAiCompatible(1, { type: 'auto' });

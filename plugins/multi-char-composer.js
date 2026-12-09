@@ -1,10 +1,14 @@
 (function(RBQ, $, toastr) {
     if (!RBQ) return console.error('[Multi-Char Composer] RBQ Core API missing');
+    if (RBQ?.builtinFeatures?.multiChar) {
+        console.info('[Multi-Char Composer] 主插件已内置 NAI 多角色模式，旧子插件自动跳过（可在扩展插件页安全卸载）。');
+        return;
+    }
 
     const PLUGIN_NAME = 'Multi-Char Composer';
     const STORAGE_KEY = '_multiCharComposer';
 
-    const VERSION = '1.0.10';
+    const VERSION = '1.0.11';
 
     // ── Storage ──────────────────────────────────────────────
     function getStore() {

@@ -4,6 +4,19 @@
 
 入口文件：[`../../plugins/save-downloads-fix.js`](../../plugins/save-downloads-fix.js)
 
+版本：`1.0.2`
+
+> **已内置通知**：从主插件 **v0.3.129** 起，本插件的全部能力已直接内置于主插件核心（安卓 TauriTavern 开箱即用，桌面/网页/iOS 静默零开销）。已升级主插件至 v0.3.129+ 的用户可在「扩展插件」页安全卸载本旧子插件；尚未更新主插件的老用户仍可继续安装本插件 v1.0.2。
+
+---
+
+## 最新更新 (v1.0.2)
+
+- **死 `blob:` 自动从本地 IndexedDB 救回原图**：连续生成几十张图后，若大图查看器下载链接指向已被浏览器缓存池回收的死 `blob:`，`fetch` 失败时自动读取 `data-cache-id` 或 `RBQ.api.getViewerState()` 直连 `RBQ.api.getCachedImageRecord` 恢复无损原图 Blob。
+- **同步 `URL.revokeObjectURL` 竞态保护**：接管下载读取期间自动延迟 15 秒释放正在使用的 `blob:`，防止 JSON / `.naiv4vibe` 等临时下载链接瞬间失效。
+- **SAF 选择器同步异常防卡死**：`requestCreateDocumentPicker` 同步抛错时立刻中止并还原接收器，不再死等 3 分钟超时。
+- **补全视频与清理支持**：支持 `.mp4` / `.webm` / `.mov` / `.naiv4vibe`、无后缀自动补扩展名、防连点去重，以及完整热卸载还原。
+
 ---
 
 ## 功能简介

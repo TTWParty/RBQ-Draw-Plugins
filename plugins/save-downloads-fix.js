@@ -21,9 +21,13 @@
  */
 (function (RBQ, $, toastr) {
     if (!RBQ) return console.error('安卓保存修复: RBQ Core API 缺失!');
+    if (RBQ?.builtinFeatures?.saveDownloadsFix || (typeof window !== 'undefined' && window.__RBQ_SAVE_FIX__?.builtin)) {
+        console.info('[RBQ SaveFix] 主插件已内置安卓保存修复，旧子插件自动跳过（可在扩展插件页安全卸载）。');
+        return;
+    }
 
     const TAG = '[RBQ SaveFix]';
-    const PLUGIN_VERSION = '1.0.1';
+    const PLUGIN_VERSION = '1.0.2';
     const BRIDGE_NAME = 'TauriTavernAndroidPublicDownloadBridge';
     const STAGING_ROOT_NAME = 'tauritavern-export-staging';
     const PICKER_RECEIVER = '__TAURITAVERN_PUBLIC_DOWNLOAD_PICKER__';
@@ -88,6 +92,9 @@
         if (/jpe?g/i.test(t)) return 'jpg';
         if (/webp/i.test(t)) return 'webp';
         if (/gif/i.test(t)) return 'gif';
+        if (/mp4/i.test(t)) return 'mp4';
+        if (/webm/i.test(t)) return 'webm';
+        if (/quicktime|mov/i.test(t)) return 'mov';
         if (/zip/i.test(t)) return 'zip';
         if (/json/i.test(t)) return 'json';
         return 'bin';
@@ -111,7 +118,8 @@
     const MIME_TYPE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]*\/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]*$/;
     const EXT_MIME_MAP = {
         png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp',
-        gif: 'image/gif', zip: 'application/zip', json: 'application/json', txt: 'text/plain',
+        gif: 'image/gif', mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime',
+        zip: 'application/zip', json: 'application/json', txt: 'text/plain', naiv4vibe: 'application/json',
     };
 
     function resolveMime(blob, fileName) {
@@ -235,17 +243,23 @@
      * (注:若主程序与本插件同时各开一个另存为窗口,结果可能被串收,
      *  但系统同一时刻只有一个文档选择器,实际不会发生。)
      */
-    function waitPickerResult(timeoutMs) {
-        return new Promise((resolve, reject) => {
+    function createPickerWaiter(timeoutMs) {
+        let cancelFn = () => {};
+        const promise = new Promise((resolve, reject) => {
             const existing = window[PICKER_RECEIVER] || null;
             let timer = null;
             let settled = false;
 
             const cleanup = () => {
-                if (timer) clearTimeout(timer);
+                if (timer) {
+                    clearTimeout(timer);
+                    timer = null;
+                }
                 try {
-                    window[PICKER_RECEIVER] = existing;
-                } catch (error) {
+                    if (window[PICKER_RECEIVER] === receiverObj) {
+                        window[PICKER_RECEIVER] = existing;
+                    }
+                } catch (_error) {
                     /* 只读场景忽略 */
                 }
             };
@@ -267,18 +281,24 @@
                 resolve(uri);
             };
 
-            window[PICKER_RECEIVER] = {
+            const receiverObj = {
                 __rbqSaveFix: true,
                 onNativeResult: waiter,
             };
+            window[PICKER_RECEIVER] = receiverObj;
 
-            timer = setTimeout(() => {
+            cancelFn = (reason) => {
                 if (settled) return;
                 settled = true;
                 cleanup();
-                reject(new Error('系统另存为窗口超时(3 分钟未选择)'));
+                reject(reason instanceof Error ? reason : new Error(String(reason || '系统另存为已取消')));
+            };
+
+            timer = setTimeout(() => {
+                cancelFn(new Error('系统另存为窗口超时(3 分钟未选择)'));
             }, timeoutMs);
         });
+        return { promise, cancel: cancelFn };
     }
 
     async function saveViaPicker(stagedPath, suggestName, mime) {
@@ -289,15 +309,16 @@
         if (typeof bridge.copyFileToContentUri !== 'function') {
             throw new Error('系统另存为复制桥不可用');
         }
-        // 先装好接收器再唤起选择器,保证原生回调不丢
-        const waitPromise = waitPickerResult(SAF_TIMEOUT_MS);
+        // 先装好接收器再唤起选择器,保证原生回调不丢;同步抛错时立即取消等待,不再死等 3 分钟超时
+        const pickerWaiter = createPickerWaiter(SAF_TIMEOUT_MS);
         try {
             bridge.requestCreateDocumentPicker(suggestName, mime);
         } catch (error) {
-            await waitPromise.catch(() => { });
+            pickerWaiter.cancel(error);
+            await pickerWaiter.promise.catch(() => {});
             throw error;
         }
-        const contentUri = await waitPromise;
+        const contentUri = await pickerWaiter.promise;
         const savedTarget = String(bridge.copyFileToContentUri(stagedPath, contentUri) || '').trim();
         return savedTarget || contentUri;
     }
@@ -312,7 +333,10 @@
         const attempts = [];
         const mime = resolveMime(blob, rawFileName);
         const trimmedName = String(rawFileName || '').trim();
-        const nameOriginal = trimmedName ? sanitizeName(trimmedName) : asciiName(mime);
+        let nameOriginal = trimmedName ? sanitizeName(trimmedName) : asciiName(mime);
+        if (!/\.[a-z0-9]{1,10}$/i.test(nameOriginal)) {
+            nameOriginal = `${nameOriginal}.${extFromMime(mime)}`;
+        }
         const nameAscii = asciiName(mime);
         const direct = await supportsDirectDownloads();
         const stagingDir = await createStagingDir();
@@ -374,11 +398,12 @@
     // 有些版本的主插件会直接调 saveFileToDownloads(报错前缀「Error invoking ...」),
     // 这里在桥上做一层透明修正:非法文件名先修正,失败后用 ASCII 名原地重试
     // (此刻暂存文件仍存在,同步重试来得及)。
+    let wrappedBridgeSave = null;
     const origBridgeSave = (function wrapDirectBridge() {
         const bridge = getBridge();
         if (!bridge || typeof bridge.saveFileToDownloads !== 'function') return null;
-        const orig = bridge.saveFileToDownloads;
-        bridge.saveFileToDownloads = function (sourcePath, displayName, mimeType) {
+        const orig = bridge.saveFileToDownloads.__rbqSaveFixOrig || bridge.saveFileToDownloads;
+        wrappedBridgeSave = function (sourcePath, displayName, mimeType) {
             const safeName = sanitizeName(displayName);
             if (safeName !== String(displayName || '')) {
                 console.warn(`${TAG} 检测到非法文件名,已自动修正: ${displayName} → ${safeName}`);
@@ -403,41 +428,148 @@
                 }
             }
         };
+        wrappedBridgeSave.__rbqSaveFixOrig = orig;
+        bridge.saveFileToDownloads = wrappedBridgeSave;
         return orig;
     })();
 
+    // ------------------------------------------------- 1b) 保护正在读取的 blob: 不被同步 revokeObjectURL 提前吊销
+
+    const pendingBlobUrls = new Map();
+    const inFlightAnchors = new WeakSet();
+    const origRevokeObjectURL = (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function')
+        ? (URL.revokeObjectURL.__rbqSaveFixOrig || URL.revokeObjectURL) : null;
+    let patchedRevokeObjectURL = null;
+    if (origRevokeObjectURL) {
+        patchedRevokeObjectURL = function (url) {
+            const key = String(url || '');
+            if (key && pendingBlobUrls.get(key) > 0) {
+                const t = setTimeout(() => {
+                    try { origRevokeObjectURL.call(URL, url); } catch (_e) {}
+                }, 15000);
+                if (t && typeof t.unref === 'function') t.unref();
+                return;
+            }
+            return origRevokeObjectURL.call(URL, url);
+        };
+        patchedRevokeObjectURL.__rbqSaveFixOrig = origRevokeObjectURL;
+        URL.revokeObjectURL = patchedRevokeObjectURL;
+    }
+
     // ------------------------------------------------- 2) 接管 <a download> 保存
+
+    function isViewerDownloadAnchor(anchor) {
+        return !!(anchor && anchor.classList && anchor.classList.contains('st-scene-trigger-viewer-download'));
+    }
+
+    function getActiveViewerItem(anchor) {
+        try {
+            if (!isViewerDownloadAnchor(anchor)) return null;
+            const state = typeof RBQ?.api?.getViewerState === 'function' ? RBQ.api.getViewerState() : null;
+            if (!state || !Array.isArray(state.items)) return null;
+            return state.items[state.index] || null;
+        } catch (_e) {
+            return null;
+        }
+    }
+
+    function resolveAnchorCacheId(anchor, viewerItem) {
+        const fromDataset = String((anchor && anchor.dataset && anchor.dataset.cacheId) || '').trim();
+        if (fromDataset) return fromDataset;
+        return String((viewerItem && viewerItem.cacheId) || '').trim();
+    }
 
     function resolveAnchorPayload(anchor) {
         if (!anchor || (anchor.hasAttribute && !anchor.hasAttribute('download'))) return null;
         const href = String(anchor.getAttribute('href') || anchor.href || '').trim();
-        if (!href) return null;
-        if (href.startsWith('blob:') || href.startsWith('data:')) return href;
+        const isViewerDownload = isViewerDownloadAnchor(anchor);
+        const viewerItem = getActiveViewerItem(anchor);
+        const cacheId = resolveAnchorCacheId(anchor, viewerItem);
+        if (!href) {
+            return cacheId ? { href: '', cacheId, viewerItem, isViewerDownload } : null;
+        }
+        if (href.startsWith('blob:') || href.startsWith('data:')) {
+            return { href, cacheId, viewerItem, isViewerDownload };
+        }
         try {
             const url = new URL(href, window.location.href);
-            if ((url.protocol === 'http:' || url.protocol === 'https:') && url.origin === window.location.origin) {
-                return url.href;
+            if (url.protocol === 'http:' || url.protocol === 'https:') {
+                return { href: url.href, cacheId, viewerItem, isViewerDownload };
             }
-        } catch (error) {
-            /* 非法 href,交给原逻辑处理 */
+        } catch (_error) {
+            /* 非法 href,若有 cacheId 仍可走本地缓存救回 */
+            if (cacheId) return { href: '', cacheId, viewerItem, isViewerDownload };
         }
         return null;
+    }
+
+    async function fetchBlobFromUrl(url) {
+        const response = await fetch(url);
+        if (!response || !response.ok) {
+            throw new Error(`读取下载数据失败 (HTTP ${response ? response.status : 'N/A'})`);
+        }
+        return await response.blob();
+    }
+
+    async function resolveBlobWithFallback(payload) {
+        const errors = [];
+        // 1. 优先尝试从链接本身读取
+        if (payload.href) {
+            try {
+                return await fetchBlobFromUrl(payload.href);
+            } catch (err) {
+                errors.push(`href: ${msgOf(err)}`);
+                console.warn(`${TAG} 直接读取下载链接失败,尝试从本地缓存/备选地址恢复:`, msgOf(err));
+            }
+        }
+        // 2. blob: 被缓存池(40张上限)吊销或跨源受阻时,直接从 RBQ IndexedDB 取原始无损 Blob
+        if (payload.cacheId && typeof RBQ?.api?.getCachedImageRecord === 'function') {
+            try {
+                const record = await RBQ.api.getCachedImageRecord(payload.cacheId);
+                if (record && record.blob instanceof Blob && record.blob.size > 0) {
+                    console.info(`${TAG} 已从本地 IndexedDB 缓存直取原图 Blob (${payload.cacheId})`);
+                    return record.blob;
+                }
+            } catch (err) {
+                errors.push(`cache: ${msgOf(err)}`);
+            }
+        }
+        // 3. 备选从查看器记录的服务端原图或正在展示的 <img> src 读取
+        const fallbacks = [];
+        if (payload.viewerItem) {
+            for (const cand of [payload.viewerItem.serverOriginalUrl, payload.viewerItem.serverUrl, payload.viewerItem.displayUrl, payload.viewerItem.serverPreviewUrl]) {
+                if (cand && cand !== payload.href && !fallbacks.includes(cand)) fallbacks.push(cand);
+            }
+        }
+        if (payload.isViewerDownload && typeof document !== 'undefined') {
+            const liveImg = document.querySelector('#st-scene-trigger-image-viewer img.st-scene-trigger-viewer-image');
+            const liveSrc = String((liveImg && liveImg.getAttribute && liveImg.getAttribute('src')) || (liveImg && liveImg.src) || '').trim();
+            if (liveSrc && liveSrc !== payload.href && !fallbacks.includes(liveSrc)) fallbacks.push(liveSrc);
+        }
+        for (const fallbackUrl of fallbacks) {
+            try {
+                return await fetchBlobFromUrl(fallbackUrl);
+            } catch (err) {
+                errors.push(`fallback: ${msgOf(err)}`);
+            }
+        }
+        throw new Error(errors.length ? `读取图片数据失败(${errors.join('; ')})` : '未找到可保存的图片数据');
     }
 
     function takeOverAnchor(anchor) {
         try {
             if (!supported()) return false;
-            const payloadHref = resolveAnchorPayload(anchor);
-            if (!payloadHref) return false;
+            const payload = resolveAnchorPayload(anchor);
+            if (!payload) return false;
+            if (inFlightAnchors.has(anchor)) return true;
+            inFlightAnchors.add(anchor);
             const fileName = anchor.getAttribute('download') || '';
+            const isBlobHref = !!(payload.href && payload.href.startsWith('blob:'));
+            if (isBlobHref) pendingBlobUrls.set(payload.href, (pendingBlobUrls.get(payload.href) || 0) + 1);
 
             void (async () => {
                 try {
-                    const response = await fetch(payloadHref);
-                    if (!response || !response.ok) {
-                        throw new Error(`读取下载数据失败 (HTTP ${response ? response.status : 'N/A'})`);
-                    }
-                    const blob = await response.blob();
+                    const blob = await resolveBlobWithFallback(payload);
                     const result = await saveBlobResilient(blob, fileName);
                     const viaSaf = (result.attempts || []).some((a) => a.mode === '系统另存为' && a.ok);
                     toastr.success(
@@ -451,6 +583,13 @@
                         '导出失败',
                         { timeOut: 12000 },
                     );
+                } finally {
+                    inFlightAnchors.delete(anchor);
+                    if (isBlobHref) {
+                        const left = (pendingBlobUrls.get(payload.href) || 1) - 1;
+                        if (left <= 0) pendingBlobUrls.delete(payload.href);
+                        else pendingBlobUrls.set(payload.href, left);
+                    }
                 }
             })();
             return true;
@@ -492,6 +631,13 @@
 
     if (typeof RBQ?.registerCleanup === 'function') {
         RBQ.registerCleanup('rbq-save-downloads-fix', function () {
+            const bridge = getBridge();
+            if (bridge && wrappedBridgeSave && bridge.saveFileToDownloads === wrappedBridgeSave && origBridgeSave) {
+                bridge.saveFileToDownloads = origBridgeSave;
+            }
+            if (patchedRevokeObjectURL && typeof URL !== 'undefined' && URL.revokeObjectURL === patchedRevokeObjectURL && origRevokeObjectURL) {
+                URL.revokeObjectURL = origRevokeObjectURL;
+            }
             if (anchorProto && patchedAnchorClick && anchorProto.click === patchedAnchorClick && prevClick) {
                 anchorProto.click = prevClick;
             }

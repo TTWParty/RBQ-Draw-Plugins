@@ -1,12 +1,16 @@
 /**
  * RBQ-Draw-Plugins Sub-Plugin: 图片隐私模式 (Image Privacy Mode)
- * Version: 1.0.13
+ * Version: 1.0.14
  * Author: TTWP-09
  * Description: 支持纯净画廊（正文零插图）、折叠收起、剧透毛玻璃遮罩等多种展示形态，在阅读小说或公共场合优雅隐藏图片与视频，智能继承保留分镜描述并支持大图画廊与伴生一键重绘。安装后在通用设置中切换。
  */
 (function(RBQ, $, toastr) {
     'use strict';
     if (!RBQ) return console.error('[Image Privacy Mode] RBQ Core API missing');
+    if (RBQ?.builtinFeatures?.imagePrivacy) {
+        console.info('[Image Privacy Mode] 主插件已内置图片隐私模式，旧子插件自动跳过（可在扩展插件页安全卸载）。');
+        return;
+    }
     if (RBQ?.api && typeof window !== 'undefined' && window.RBQ?.api && RBQ.api !== window.RBQ.api && Object.getPrototypeOf(RBQ.api) === window.RBQ.api) {
         const _scopedApi = RBQ.api;
         const _bridgedApi = new Proxy(window.RBQ.api, {
@@ -827,7 +831,7 @@
         RBQ.registerCleanup(PLUGIN_ID, cleanupInstance);
     }
 
-    console.info(`[RBQ Plugin] ${PLUGIN_NAME} v1.0.4 loaded.`);
+    console.info(`[RBQ Plugin] ${PLUGIN_NAME} v1.0.14 loaded.`);
 })(
     (typeof RBQ !== 'undefined' ? RBQ : (window.RBQ || null)),
     (typeof jQuery !== 'undefined' ? jQuery : window.$),

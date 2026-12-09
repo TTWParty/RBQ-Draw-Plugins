@@ -30,39 +30,56 @@ RBQ-Draw-Plugins/
 
 ## 当前插件索引
 
-| 插件 ID | 名称 | 入口 | 文档 |
+### 正式上架插件
+
+| 插件 ID | 名称 | 依赖 (`requires`) | 入口 | 文档 |
+|---|---|---|---|---|
+| `rbq-smart-draw-trigger` | 智能生图触发器 | 无 | [`plugins/smart-draw-trigger.js`](plugins/smart-draw-trigger.js) | [`docs/plugins/rbq-smart-draw-trigger.md`](docs/plugins/rbq-smart-draw-trigger.md) |
+| `rbq-character-workshop` | 角色工坊 | `rbq-smart-draw-trigger` | [`plugins/character-workshop.js`](plugins/character-workshop.js) | [`docs/plugins/rbq-character-workshop.md`](docs/plugins/rbq-character-workshop.md) |
+| `rbq-manga-mode` | 漫画模式 | `rbq-smart-draw-trigger` | [`plugins/manga-mode.js`](plugins/manga-mode.js) | [`docs/plugins/rbq-manga-mode.md`](docs/plugins/rbq-manga-mode.md) |
+| `rbq-prompt-presets` | 提示词预设 | 无 | [`plugins/prompt-presets.js`](plugins/prompt-presets.js) | [`docs/plugins/rbq-prompt-presets.md`](docs/plugins/rbq-prompt-presets.md) |
+| `rbq-prompt-market` | 提示词预设工坊 | `rbq-prompt-presets` | [`plugins/prompt-market.js`](plugins/prompt-market.js) | [`docs/plugins/rbq-prompt-market.md`](docs/plugins/rbq-prompt-market.md) |
+| `rbq-png-metadata` | NAI 图片信息提取器 | 无 | [`plugins/png-metadata-extractor.js`](plugins/png-metadata-extractor.js) | [`docs/plugins/rbq-png-metadata.md`](docs/plugins/rbq-png-metadata.md) |
+| `rbq-gallery-sync` | 图库云同步与存储管理 | 无 | [`plugins/server-storage-sync.js`](plugins/server-storage-sync.js) | [`docs/plugins/rbq-gallery-sync.md`](docs/plugins/rbq-gallery-sync.md) |
+| `rbq-grok-draw` | Grok 生图插件 | 无 | [`plugins/grok-draw.js`](plugins/grok-draw.js) | [`docs/plugins/rbq-grok-draw.md`](docs/plugins/rbq-grok-draw.md) |
+| `rbq-custom-floating-icon` | 摸鱼悬浮球 | 无 | [`plugins/custom-floating-icon.js`](plugins/custom-floating-icon.js) | [`docs/plugins/rbq-custom-floating-icon.md`](docs/plugins/rbq-custom-floating-icon.md) |
+| `rbq-fish-tts` | (xh)Fish语音 (Fish Audio TTS) | 无 | [`plugins/fish-tts.js`](plugins/fish-tts.js) | [`docs/plugins/rbq-fish-tts.md`](docs/plugins/rbq-fish-tts.md) |
+
+### 已合入主插件的基础插件（仅旧版核心 `< v0.3.129` 兼容保留）
+
+以下 3 个基础设施插件已从主插件 `v0.3.129` 起原生内置；在 `plugins.json` 中通过 `deprecatedInCore: "0.3.129"` 标记，新版核心会自动隐藏安装入口并跳过重复加载，老用户可在「扩展插件」页安全一键卸载清理，旧版核心用户仍可照常安装更新：
+
+| 插件 ID | 名称 | 内置起始核心版本 | 入口 | 文档 |
+|---|---|---|---|---|
+| `rbq-multi-char` | NAI 多角色模式 | `0.3.129` | [`plugins/multi-char-composer.js`](plugins/multi-char-composer.js) | [`docs/plugins/rbq-multi-char.md`](docs/plugins/rbq-multi-char.md) |
+| `rbq-image-privacy` | 图片隐私模式 | `0.3.129` | [`plugins/image-privacy-mode.js`](plugins/image-privacy-mode.js) | [`docs/plugins/rbq-image-privacy-mode.md`](docs/plugins/rbq-image-privacy-mode.md) |
+| `rbq-save-downloads-fix` | 安卓保存修复 | `0.3.129` | [`plugins/save-downloads-fix.js`](plugins/save-downloads-fix.js) | [`docs/plugins/rbq-save-downloads-fix.md`](docs/plugins/rbq-save-downloads-fix.md) |
+
+### 开发者模板（未上架正式商店）
+
+| 模板 ID | 名称 | 入口 | 文档 |
 |---|---|---|---|
-| `rbq-core-hello` | Hello World 测试扩展 | [`plugins/example-hello.js`](plugins/example-hello.js) | [`docs/plugins/rbq-core-hello.md`](docs/plugins/rbq-core-hello.md) |
-| `rbq-prompt-presets` | 提示词预设 | [`plugins/prompt-presets.js`](plugins/prompt-presets.js) | [`docs/plugins/rbq-prompt-presets.md`](docs/plugins/rbq-prompt-presets.md) |
-| `rbq-png-metadata` | NAI 图片信息提取器 | [`plugins/png-metadata-extractor.js`](plugins/png-metadata-extractor.js) | [`docs/plugins/rbq-png-metadata.md`](docs/plugins/rbq-png-metadata.md) |
-| `rbq-smart-draw-trigger` | 智能生图触发器 | [`plugins/smart-draw-trigger.js`](plugins/smart-draw-trigger.js) | [`docs/plugins/rbq-smart-draw-trigger.md`](docs/plugins/rbq-smart-draw-trigger.md) |
-| `rbq-multi-char` | NAI 多角色模式 | [`plugins/multi-char-composer.js`](plugins/multi-char-composer.js) | [`docs/plugins/rbq-multi-char.md`](docs/plugins/rbq-multi-char.md) |
-| `rbq-custom-floating-icon` | 摸鱼悬浮球 | [`plugins/custom-floating-icon.js`](plugins/custom-floating-icon.js) | [`docs/plugins/rbq-custom-floating-icon.md`](docs/plugins/rbq-custom-floating-icon.md) |
-| `rbq-grok-draw` | Grok 生图插件 | [`plugins/grok-draw.js`](plugins/grok-draw.js) | [`docs/plugins/rbq-grok-draw.md`](docs/plugins/rbq-grok-draw.md) |
-| `rbq-character-workshop` | 角色工坊 | [`plugins/character-workshop.js`](plugins/character-workshop.js) | [`docs/plugins/rbq-character-workshop.md`](docs/plugins/rbq-character-workshop.md) |
-| `rbq-image-privacy` | 图片隐私模式 | [`plugins/image-privacy-mode.js`](plugins/image-privacy-mode.js) | [`docs/plugins/rbq-image-privacy-mode.md`](docs/plugins/rbq-image-privacy-mode.md) |
-| `rbq-save-downloads-fix` | 安卓保存修复 | [`plugins/save-downloads-fix.js`](plugins/save-downloads-fix.js) | [`docs/plugins/rbq-save-downloads-fix.md`](docs/plugins/rbq-save-downloads-fix.md) |
-| `rbq-gallery-sync` | 图库云同步与存储管理 | [`plugins/server-storage-sync.js`](plugins/server-storage-sync.js) | [`docs/plugins/rbq-gallery-sync.md`](docs/plugins/rbq-gallery-sync.md) |
-| `rbq-manga-mode` | 漫画模式 | [`plugins/manga-mode.js`](plugins/manga-mode.js) | [`docs/plugins/rbq-manga-mode.md`](docs/plugins/rbq-manga-mode.md) |
+| `rbq-core-hello` | Hello World 开发者模板 | [`plugins/example-hello.js`](plugins/example-hello.js) | [`docs/plugins/rbq-core-hello.md`](docs/plugins/rbq-core-hello.md) |
 
 ---
 
 ## 插件加载机制
 
-1. 插件市场读取 [`plugins.json`](plugins.json)。
-2. 用户点击安装后，宿主下载 `main` 指向的脚本内容。
-3. 脚本内容被保存进 RBQ 宿主设置中的 `_plugins` 字段。
-4. 宿主刷新页面后，用以下形式加载插件：
+1. 插件市场读取 [`plugins.json`](plugins.json)（宿主支持 `main` / `main (jsDelivr CDN)` / `beta` / `beta (jsDelivr CDN)` 通道并持久化仓库源地址）。
+2. 用户点击安装时，宿主先按 `requires` 拓扑顺序自动连带安装缺失的前置依赖，再下载目标插件脚本并**立即串行持久化**至 `_plugins` 字段（保存完成前离开页面有防丢提醒）。
+3. 宿主启动时按 `requires` 依赖拓扑顺序加载所有已启用插件，并自动跳过已被核心内置的旧插件（`BUILTIN_REPLACED_PLUGINS`）。
+4. 每个插件在由宿主 `Proxy` 包装的 `scopedRbq` 中运行：通过 `RBQ.on` / `RBQ.ui.addSettingPanel` / `RBQ.ui.registerTestAction` / `RBQ.api.registerMode` / `RBQ.registerCleanup` 注册的资源会自动归属到该插件 ID，在更新或卸载时一键自动回收；同时所有对 `RBQ.api.*` 的跨插件扩展写入均直接透传回共享 `window.RBQ.api`（宿主 `v0.3.128+`）。
 
 ```javascript
 const runner = new Function('RBQ', 'jQuery', 'toastr', plugin.code);
-runner(window.RBQ, $, toastr);
+runner(scopedRbq, $, toastr);
 ```
 
 插件入口推荐保持为：
 
 ```javascript
 (function(RBQ, $, toastr) {
+  'use strict';
   if (!RBQ) return console.error('[My Plugin] RBQ Core API missing');
   // plugin code here
 })(
@@ -76,7 +93,7 @@ runner(window.RBQ, $, toastr);
 
 ## `plugins.json` 规范
 
-每个插件条目必须包含：
+每个插件条目必须包含基础字段，并可按需声明 `requires` 与 `deprecatedInCore`：
 
 ```json
 {
@@ -85,6 +102,8 @@ runner(window.RBQ, $, toastr);
   "description": "插件简介",
   "version": "1.0.0",
   "author": "作者名",
+  "requires": ["rbq-base-plugin-id"],
+  "deprecatedInCore": "0.3.129",
   "main": "plugins/your-plugin.js?v=1.0.0"
 }
 ```
@@ -94,59 +113,91 @@ runner(window.RBQ, $, toastr);
 - `id` 必须稳定，不要随版本变化。
 - `version` 使用语义化版本。
 - `main` 建议带 `?v=<version>`，用于刷新浏览器和宿主缓存。
+- `requires`（可选，`string[]`）：声明依赖的前置插件 ID。宿主 `v0.3.129+` 会按拓扑顺序启动加载、安装时自动连带安装缺失依赖，并在前置插件热更新后自动热重载下游依赖插件。
+- `deprecatedInCore`（可选，`string`）：声明该插件从哪个主插件版本起已原生内置。低于该版本的旧核心仍可正常浏览与安装；高于或等于该版本的新核心会自动隐藏安装入口，若本地留有旧版则在插件中心顶部提示一键安全卸载。
 - 插件有更新时必须同时修改 `version` 和 `main` 查询参数。
 - 新插件必须添加独立文档到 [`docs/plugins/`](docs/plugins/)。
 
 ---
 
-## 宿主 API 规范 (RBQ API Reference)
+## 宿主 API 规范 (RBQ API Reference · v1.2.0)
 
-宿主环境通过全局对象 `window.RBQ` 向所有子插件暴露生命周期拦截器、核心设置、酒馆上下文、卡片与生图管线、画廊查看器、NAI氛围以及IndexedDB缓存等全套接口。
+宿主环境通过全局对象 `window.RBQ` 向所有子插件暴露生命周期拦截器、核心设置、酒馆上下文、卡片与生图管线、画廊查看器、NAI 氛围、IndexedDB 缓存及插件管理接口。
+
+#### 顶层元信息属性
+
+| 属性 | 类型 | 说明 |
+|---|---|---|
+| `RBQ.version` | `string` | 宿主 API 契约版本（当前 `'1.2.0'`） |
+| `RBQ.coreVersion` | `string` | 主插件语义化版本号（如 `'0.3.129'`，v0.3.129+） |
+| `RBQ.uiReady` | `boolean` | 宿主控制台、查看器与悬浮球 DOM 是否已挂载完毕（v0.3.129+） |
+| `RBQ.builtinFeatures` | `Object` | 核心已内置能力清单，如 `{ saveDownloadsFix: true, multiChar: true, imagePrivacy: true }`（v0.3.129+） |
 
 ---
 
-### 1. 生命周期 Hook 与事件总线 (`RBQ.on` / `RBQ.emit`)
+### 1. 生命周期 Hook 与事件总线 (`RBQ.on` / `RBQ.off` / `RBQ.emit`)
 
-插件可通过 `RBQ.on(event, callback)` 监听并拦截生图流程、配置切换或自定义跨插件事件，也可通过 `RBQ.emit(event, payload)` 触发广播。
+插件可通过 `RBQ.on(event, callback)` 监听并拦截生图流程、配置切换、UI 就绪或自定义跨插件事件，也可通过 `RBQ.emit(event, payload, context)` 触发广播。
+
+- **同步 Hook 约束（v0.3.126+）**：`RBQ.emit` 是同步管线。若回调误用 `async` 返回了 `Promise`，宿主会打印告警并忽略该 Promise，保留原 `payload` 防止破坏生图参数。
+- **上下文透传（v0.3.110+）**：`RBQ.api.generationContextVersion === 1`，生图 Hook 的第 2 参数 `context` 透传本次出图上下文（`{ prompt, reason, meta, ... }`），杜绝并发出图时的全局状态串扰。
 
 ```javascript
-// 核心版本号
-console.log('RBQ Version:', RBQ.version);
+// 1. 检查宿主版本与内置能力
+console.log('RBQ API:', RBQ.version, 'Core:', RBQ.coreVersion, 'Builtins:', RBQ.builtinFeatures);
 
-// 拦截 NovelAI V4 / V4.5 请求 Payload
-RBQ.on('buildNaiV4Payload', (payload) => {
+// 2. 等待宿主 UI 挂载完成再注入扩展按钮（推荐，取代永久 setInterval 轮询）
+const mountMyUi = () => { /* 注入 DOM */ };
+RBQ.on('core:ui-ready', mountMyUi);
+if (RBQ.uiReady) mountMyUi();
+
+// 3. 拦截 NovelAI V4.5 / V5 请求 Payload（接收第 2 参数 context）
+RBQ.on('buildNaiV4Payload', (payload, context) => {
+  if (context?.meta?.isolate || context?.meta?.skipPresets) return payload;
   payload.input += ', masterpiece, best quality';
   return payload;
 });
 
-// 监听用户切换全局配置预设
+// 4. 监听用户切换全局配置预设或绘图模式
 RBQ.on('profile:switched', ({ profileId, profile }) => {
   console.log('Active profile changed to:', profile.name);
+});
+RBQ.on('mode:changed', ({ mode, prevMode }) => {
+  console.log(`Draw mode switched: ${prevMode} -> ${mode}`);
 });
 ```
 
 #### 内置生命周期 Hook 事件：
-| 事件名称 | 描述 | 回调参数 | 期望返回值 |
-|---|---|---|---|
-| `buildNaiV4Payload` | 拦截与修改 NAI V4/V4.5 请求 Payload | `payload: Object` | 修改后的 `payload` 对象 |
-| `buildGeneratePayload` | 拦截与修改传统中转、OpenAI-兼容、Free 模式 Payload | `payload: Object` | 修改后的 `payload` 对象 |
-| `buildComfyUiWorkflow` | 拦截与修改 ComfyUI workflow JSON 提词结构 | `payload: Object` | 修改后的 `payload` 对象 |
-| `profile:switched` | 当用户在控制台切换全局配置预设时触发 | `{ profileId: string, profile: Object }` | 无需返回 |
+| 事件名称 | 起始版本 | 描述 | 回调参数 | 期望返回值 |
+|---|---|---|---|---|
+| `core:ui-ready` | `0.3.129` | 宿主控制台、查看器、悬浮球挂载与 `syncUi` 完成后触发 | `{ coreVersion: string }` | 无需返回 |
+| `mode:changed` | `0.3.129` | 控制台切换生图模式（`nai`/`comfyui`/插件模式）并保存时触发 | `{ mode: string, prevMode: string }` | 无需返回 |
+| `buildNaiV4Payload` | `0.3.x` | 拦截与修改 NAI V4.5 / V5 请求 Payload（支持 `context` 透传） | `(payload: Object, context?: Object)` | 修改后的 `payload` 对象 |
+| `buildGeneratePayload` | `0.3.x` | 拦截与修改传统中转、OpenAI 兼容、Free 模式 Payload | `(payload: Object, context?: Object)` | 修改后的 `payload` 对象 |
+| `buildComfyUiWorkflow` | `0.3.x` | 拦截与修改 ComfyUI workflow JSON 提词结构 | `(payload: Object, context?: Object)` | 修改后的 `payload` 对象 |
+| `profile:switched` | `0.3.x` | 当用户在控制台切换全局配置预设时触发 | `{ profileId: string, profile: Object }` | 无需返回 |
 
-*注：回调函数必须返回修改后的 `payload`，否则请返回原对象。*
+> 另外，大图查看器每次完成渲染时会在 `window` 上派发原生 DOM 事件 `st-scene-trigger:viewer-rendered`（`event.detail` 包含 `{ current, index, items }`）。
+
+*注：数据修改类 Hook 回调必须同步返回修改后的 `payload`，否则请返回原对象（不要返回 `Promise`）。*
 
 ---
 
-### 2. 设置读写与全局预设 API (`Global Profiles & Settings`)
+### 2. 设置读写、隐私展示与全局预设 API (`Global Profiles & Settings`)
 
 ```javascript
-// 1. 读取与防抖保存基础设置
+// 1. 读取与保存基础设置
 const settings = RBQ.api.getSettings();
 settings._myPlugin = settings._myPlugin || {};
 settings._myPlugin.enabled = true;
-RBQ.api.saveSettings();
+RBQ.api.saveSettings();           // 防抖保存（适合常规输入）
+await RBQ.api.saveSettingsNow();  // 立即串行保存并在写入服务器后 resolve（适合关键数据/插件状态，v0.3.123+）
 
-// 2. 全局预设 (Global Profiles) 管理
+// 2. 读写内置图片隐私展示模式（v0.3.129+）
+const curPrivacy = RBQ.api.getImagePrivacyMode(); // 'normal' | 'gallery' | 'collapse' | 'spoiler'
+RBQ.api.setImagePrivacyMode('spoiler');
+
+// 3. 全局预设 (Global Profiles) 管理
 const gp = RBQ.api.getGlobalProfiles(); // { activeProfileId, profiles: [...] }
 const active = RBQ.api.getActiveGlobalProfile(); // 当前生效预设对象 { id, name, data, ... }
 
@@ -162,6 +213,8 @@ RBQ.api.createNewGlobalProfile('小说沉浸绘图预设');
 
 - `RBQ.api.getSettings()`：读取宿主设置对象（直接引用）。建议插件数据存放在 `_pluginKey` 下以防命名污染。
 - `RBQ.api.saveSettings()`：触发宿主防抖存储（`saveSettingsDebounced`）。
+- `RBQ.api.saveSettingsNow()`：立即将设置串行写入酒馆服务端，待 `SETTINGS_UPDATED` 确认落盘后 `resolve`，避免用户快速刷新丢失关键改动（v0.3.123+）。
+- `RBQ.api.getImagePrivacyMode()` / `RBQ.api.setImagePrivacyMode(mode)`：读取或切换内置图片展示形态（`'normal'` 标准直出 / `'gallery'` 纯净画廊 / `'collapse'` 折叠 / `'spoiler'` 剧透遮罩，v0.3.129+）。
 - `RBQ.api.getGlobalProfiles()`：获取所有已保存预设列表及当前活动的预设 ID。
 - `RBQ.api.getActiveGlobalProfile()`：返回当前生效的活动预设元数据及快照。
 - `RBQ.api.switchGlobalProfile(id)`：切换至目标预设，自动重载配置并广播 `profile:switched` 事件。
@@ -219,12 +272,17 @@ const isMediaVideo = RBQ.utils.isVideoMedia(historyItem);
 
 // 4. 安全 HTML 转义工具
 const safeText = RBQ.utils.escapeHtml('<script>alert(1)</script>');
+
+// 5. NovelAI 权重语法防穿透清洗（v0.3.115+）
+const safeNaiPrompt = RBQ.utils.sanitizeNaiWeightSyntax('0.6::artist:foo1910::');
+// => '0.6::artist:foo1910 ::'（防止尾部数字紧贴 :: 触发异常权重解析）
 ```
 
 - `RBQ.utils.copyToClipboard(text)` / `RBQ.api.copyToClipboard(text)`：跨平台异步剪贴板工具。优先使用 Clipboard API；在 HTTP 局域网访问（如 `192.168.x.x:8000`）、Termux、移动端或非安全上下文下全自动平滑降级至选区沙盒（`document.execCommand('copy')`），返回 `Promise<boolean>`。
 - `RBQ.utils.isVideoUrl(url)` / `RBQ.api.isVideoUrl(url)`：严格判断 URL 是否指向视频流或视频文件（支持 `.mp4`, `.webm`, `.mov`, `.mkv`, `.m4v`, `.ogv`, `data:video/*` 及 ComfyUI `filename=xxx.mp4` 查询参数）。
 - `RBQ.utils.isVideoMedia(urlOrItem)` / `RBQ.api.isVideoMedia(urlOrItem)`：智能判定目标条目是否为视频媒体。支持传入 URL 字符串、包含 `mediaType: 'video'` 的结果对象、MIME `format` 对象或图片/视频条目。
 - `RBQ.utils.escapeHtml(str)`：安全 HTML 转义工具，杜绝 XSS 注入。
+- `RBQ.utils.sanitizeNaiWeightSyntax(prompt)`：自动为紧贴 `::` 的末尾数字插入防穿透空格，避免 NAI 权重块解析崩图（v0.3.115+）。
 
 ---
 
@@ -430,12 +488,25 @@ const wrapper = RBQ.api.createPromptCard({
 // 将卡片挂载到正文中
 RBQ.api.getMessageTextContainer(messageId)?.append(wrapper);
 
-// 5. 判断并执行自动生图或手动渲染
+// 5. 判断并执行自动生图或手动渲染（支持取消信号、结构化进度与纯净隔离模式）
 if (RBQ.api.shouldAutoGenerate()) {
-  const result = await RBQ.api.generateImage(prompt, 'my-plugin', { messageId }, (status) => {
-    console.log('Progress:', status);
-  });
-  // 渲染结果到卡片（自动识别图片与视频，自动支持隐私模式与全屏画廊查看）
+  const controller = new AbortController();
+  const result = await RBQ.api.generateImage(
+    prompt,
+    'my-plugin',
+    {
+      messageId,
+      // isolate: true, // v0.3.116+ 纯净隔离生图：跳过本地前后缀、预设与 Vibe/精准参考图（适合工坊试炼/测串）
+    },
+    (status) => {
+      console.log('Progress:', status);
+    },
+    {
+      signal: controller.signal, // v0.3.124+ 取消后抛出 AbortError (err.code === 'aborted')
+      structuredProgress: false, // v0.3.124+ 设为 true 时 onProgress 接收结构化进度对象
+    }
+  );
+  // 渲染结果到卡片（自动识别图片与视频，自动支持内置隐私展示模式与全屏画廊查看）
   RBQ.api.renderInlineGeneratedImage(wrapper, result);
 }
 ```
@@ -447,8 +518,13 @@ if (RBQ.api.shouldAutoGenerate()) {
 - `RBQ.api.extractPrompts(text)`：调用宿主提取器解析文本中的提示词标签。
 - `RBQ.api.createPromptCard(options)`：创建符合宿主规范的 `.st-scene-trigger-inline-wrap` 节点。
 - `RBQ.api.shouldAutoGenerate()`：获取宿主“自动生图”开关状态。
-- `RBQ.api.generateImage(prompt, reason, meta, onProgress)`：调用宿主当前激活的生图渠道发起出图。
-- `RBQ.api.renderInlineGeneratedImage(wrapper, result)`：将生图或视频结果平滑原地插入卡片（自动兼容隐私展示模式、全屏画廊查看与视频播放控件）。
+- `RBQ.api.generateImage(prompt, reason, meta, onProgress, options)`：调用宿主当前激活的生图渠道发起出图。
+  - `meta.messageId`：绑定聊天楼层（不传或传 `null` 则不会误挂到聊天楼层 extra，适合测试/工坊/快捷生图）；
+  - `meta.isolate` / `meta.skipPresets`：v0.3.116+ 纯净隔离模式，旁路本地前后缀、画师预设与参考图；
+  - `options.signal`：v0.3.124+ `AbortSignal`，取消时拒绝并带有 `err.code = 'aborted'`；
+  - `options.structuredProgress`：v0.3.124+ 启用结构化进度对象（含排队位置、阶段状态等）；
+  - 返回对象包含 `{ url, displayUrl, cacheId, prompt, seed, durationMs, ... }`，失败错误附加 `err.code` / `err.status`。
+- `RBQ.api.renderInlineGeneratedImage(wrapper, result)`：将生图或视频结果平滑原地插入卡片（自动兼容内置隐私展示模式、全屏画廊查看与视频播放控件）。
 
 ---
 
@@ -568,23 +644,51 @@ RBQ.ui.unregisterTestAction('my-smart-test');
 
 ---
 
-### 14. 插件生命周期与热插拔守卫规范 (`Lifecycle & Hot Reload Cleanup`)
+### 14. 插件生命周期、热插拔守卫与插件管理 API (`Lifecycle & Plugin Management`)
 
-宿主 `0.3.52+` 支持完整的插件卸载与热更新自清理机制。当用户在插件中心点击「更新」或「卸载」时，宿主会在无需刷新整个页面的前提下，精确调用子插件注册的清理钩子，杜绝 `MutationObserver` 掉帧泄露、多重 `setInterval` 定时器叠加以及事件监听器重复触发：
+宿主 `0.3.126+` / `0.3.128+` / `0.3.129+` 提供完整的插件作用域资源自动追踪、热卸载与程序化插件管理接口：
 
-#### 宿主生命周期 API
+#### 宿主生命周期与清理 API
 
-- `RBQ.registerCleanup(pluginId, cleanupFn)`：子插件向宿主注册卸载/重载时的清理函数。
-- `RBQ.cleanupPlugin(pluginId)`：手动触发指定插件的清理流程。
+- `RBQ.registerCleanup(pluginId, cleanupFn)`（兼容别名 `RBQ.registerPluginCleanup`，作用域内也可直接传单参数 `RBQ.registerCleanup(cleanupFn)`）：向宿主注册卸载/热重载时的清理函数。
+- `RBQ.cleanupPlugin(pluginId)`：触发指定插件的清理函数，并自动回收该插件通过 `RBQ.on`、`RBQ.ui.addSettingPanel`、`RBQ.ui.registerTestAction`、`RBQ.api.registerMode` 注册的全部资源。
 - `RBQ.off(event, callback)`：解绑通过 `RBQ.on` 注册的事件总线监听器。
 - `RBQ.ui.removeSettingPanel(panelId)`：安全注销并移除动态设置标签页与面板 DOM。
 - `RBQ.ui.unregisterTestAction(actionId)`：安全注销并移除测试面板中的自定义动作按钮。
 - `RBQ.api.unregisterMode(modeId)`：安全注销并移除自定义生图模式。
 
+#### 插件管理与能力探查 API (`v0.3.129+`)
+
+```javascript
+// 1. 探查核心版本、内置特性与插件安装状态
+const coreVer = RBQ.api.getCoreVersion();                    // e.g. '0.3.129'
+const hasManga = RBQ.api.isPluginInstalled('rbq-manga-mode'); // boolean
+const isBuiltin = RBQ.api.isBuiltinFeature('rbq-multi-char'); // true
+const installedMap = RBQ.api.getInstalledPlugins();           // 浅拷贝副本
+
+// 2. 程序化安装插件（自动连带安装 plugins.json 中声明的 requires 前置依赖）
+if (!hasManga) {
+  await RBQ.api.installPluginById('rbq-manga-mode');
+}
+
+// 3. 程序化卸载插件（先执行 cleanupPlugin 再持久化移除）
+await RBQ.api.uninstallPluginById('rbq-my-temp-plugin');
+
+// 4. 触发已启用插件的安全热更新（仅升级更高版本，绝不将 beta 降级为 main，也不会重开已禁用插件）
+const updatedCount = await RBQ.api.autoUpdatePlugins();
+```
+
+#### 跨插件协作约定 (`RBQ.api` Proxy 透传)
+
+从主插件 `v0.3.128` 起，传入插件的 `RBQ` 与 `RBQ.api` 均采用 `Proxy` 透明作用域代理：
+- 对 `RBQ.api.mySharedProtocol = ...` 的写入与删除会直接作用在共享的 `window.RBQ.api` 上，所有子插件立即可见；
+- 若插件依赖另一个插件提供的协议（如 `rbq-manga-mode` 依赖 `rbq-smart-draw-trigger`），务必在 `plugins.json` 中声明 `"requires": ["rbq-smart-draw-trigger"]`，宿主启动时会按拓扑顺序保证前置插件先于当前插件执行。
+
 #### 子插件标准热插拔模板范式 (Best Practice)
 
 ```javascript
 (function(RBQ, $, toastr) {
+  'use strict';
   if (!RBQ) return console.error('[My Plugin] RBQ Core API missing');
 
   const PLUGIN_ID = 'rbq-my-plugin';
@@ -594,51 +698,38 @@ RBQ.ui.unregisterTestAction('my-smart-test');
     try { window.__rbqMyPluginCleanup(); } catch (e) { console.warn(e); }
   }
 
-  // 2. 声明生命周期引用变量
-  let pollTimer = null;
-  let domObserver = null;
-  let clickListener = null;
-  let origRender = null;
-
-  // 3. 启动定时器与 Observer
-  pollTimer = setInterval(() => { /* ... */ }, 1000);
-  domObserver = new MutationObserver(() => { /* ... */ });
-  domObserver.observe(document.body, { childList: true, subtree: true });
-
-  // 4. 函数拦截保护（还原闭包，防止多次叠加导致栈溢出）
-  if (RBQ.api && typeof RBQ.api.renderInlineGeneratedImage === 'function') {
-    origRender = RBQ.api.renderInlineGeneratedImage.__origRender || RBQ.api.renderInlineGeneratedImage;
-    const patchedRender = function(wrapper, result) {
-      const res = origRender.apply(this, arguments);
-      // 自定义增强逻辑...
-      return res;
-    };
-    patchedRender.__origRender = origRender;
-    RBQ.api.renderInlineGeneratedImage = patchedRender;
+  // 2. 推荐通过 core:ui-ready 挂载 UI，避免永久 setInterval 轮询和 document.body 全局观察
+  function mountUi() {
+    if (document.getElementById('rbq-my-plugin-root')) return;
+    // 在控制台或面板中挂载元素...
   }
+  const onUiReady = () => mountUi();
+  RBQ.on('core:ui-ready', onUiReady);
+  if (RBQ.uiReady) mountUi();
 
-  // 5. 编写完整清理函数
+  // 3. 监听生图 Hook（必须同步返回 payload，切勿使用 async）
+  const onBuildNai = (payload, context) => {
+    if (context?.meta?.isolate) return payload;
+    return payload;
+  };
+  RBQ.on('buildNaiV4Payload', onBuildNai);
+
+  // 4. 编写完整清理函数
   function cleanupInstance() {
-    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
-    if (domObserver) { domObserver.disconnect(); domObserver = null; }
-    if (clickListener) { document.removeEventListener('click', clickListener); clickListener = null; }
-    if (origRender && RBQ.api) {
-      RBQ.api.renderInlineGeneratedImage = origRender;
-      origRender = null;
-    }
-    // 移除自身注入的 DOM / 模态框 / 样式表
+    RBQ.off?.('core:ui-ready', onUiReady);
+    RBQ.off?.('buildNaiV4Payload', onBuildNai);
     document.querySelectorAll('[id^="rbq-my-plugin-"]').forEach(el => el.remove());
-    if (typeof RBQ?.ui?.removeSettingPanel === 'function') {
-      RBQ.ui.removeSettingPanel('my-plugin-tab');
-    }
+    RBQ.ui?.removeSettingPanel?.('my-plugin-tab');
   }
 
-  // 6. 双重注册：全局热重载守卫 + 宿主插件中心卸载钩子
+  // 5. 注册热重载与卸载清理钩子
   window.__rbqMyPluginCleanup = cleanupInstance;
-  if (RBQ.registerCleanup) {
-    RBQ.registerCleanup(PLUGIN_ID, cleanupInstance);
-  }
-})(window.RBQ, window.$, window.toastr);
+  RBQ.registerCleanup?.(PLUGIN_ID, cleanupInstance);
+})(
+  (typeof RBQ !== 'undefined' ? RBQ : (window.RBQ || null)),
+  (typeof jQuery !== 'undefined' ? jQuery : window.$),
+  (typeof toastr !== 'undefined' ? toastr : console)
+);
 ```
 
 ---

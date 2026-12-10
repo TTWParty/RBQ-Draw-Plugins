@@ -172,14 +172,34 @@ async function flushAsync(ms = 40) {
 }
 
 (async () => {
-    await test('version sync: save-downloads-fix.js 与 plugins.json 均为 1.0.2', () => {
+    await test('version sync: save-downloads-fix.js 与 plugins.json 均为 1.0.3', () => {
         const manifest = JSON.parse(fs.readFileSync(PLUGINS_JSON_PATH, 'utf8'));
         const entry = manifest.find((p) => p.id === 'rbq-save-downloads-fix');
         assert.ok(entry, 'plugins.json 中缺少 rbq-save-downloads-fix');
-        assert.equal(entry.version, '1.0.2');
-        assert.match(entry.main, /\?v=1\.0\.2$/);
+        assert.equal(entry.version, '1.0.3');
+        assert.match(entry.main, /\?v=1\.0\.3$/);
         const h = createHarness();
-        assert.equal(h.sandbox.__RBQ_SAVE_FIX__.version, '1.0.2');
+        assert.equal(h.sandbox.__RBQ_SAVE_FIX__.version, '1.0.3');
+    });
+
+    await test('泛用重名防撞（Failed to build unique file: download.png）：自动将 download.png/download (32).png/image.png 改写为唯一时间戳名', async () => {
+        const h = createHarness();
+        const blob = new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], { type: 'image/png' });
+
+        // 1) saveBlobResilient 遇到 download.png / download (32).png
+        await h.sandbox.__RBQ_SAVE_FIX__.saveBlob(blob, 'download.png');
+        await h.sandbox.__RBQ_SAVE_FIX__.saveBlob(blob, 'download (32).png');
+        // 2) 直调原生桥遇到 download.png / image.png
+        h.bridge.saveFileToDownloads('/tmp/a.png', 'download.png', 'image/png');
+        h.bridge.saveFileToDownloads('/tmp/b.png', 'image.png', 'image/png');
+
+        assert.equal(h.bridgeCalls.length, 4);
+        const names = h.bridgeCalls.map((c) => c.name);
+        for (const n of names) {
+            assert.match(n, /^rbq-draw-\d+-[a-z0-9]{4}\.png$/, `泛用名必须改写为唯一名，实际: ${n}`);
+            assert.notEqual(n.toLowerCase(), 'download.png');
+        }
+        assert.equal(new Set(names).size, 4, '连续保存 4 次的文件名必须全部唯一');
     });
 
     await test('死 blob: 救回（带 dataset.cacheId）：fetch 报 TypeError 时直接从 IndexedDB 读回原图并保存成功', async () => {

@@ -27,7 +27,7 @@
     }
 
     const TAG = '[RBQ SaveFix]';
-    const PLUGIN_VERSION = '1.0.2';
+    const PLUGIN_VERSION = '1.0.3';
     const BRIDGE_NAME = 'TauriTavernAndroidPublicDownloadBridge';
     const STAGING_ROOT_NAME = 'tauritavern-export-staging';
     const PICKER_RECEIVER = '__TAURITAVERN_PUBLIC_DOWNLOAD_PICKER__';
@@ -103,6 +103,8 @@
     // 与主程序 file-export.js 相同的文件名清洗规则
     const INVALID_FILENAME_CHARS = /[\\/:*?"<>|]+/g;
     const TRAILING_DOTS_OR_SPACES = /[. ]+$/g;
+    // 安卓 MediaStore 对同名文件仅有 32 次自动编号上限，超过即报 Failed to build unique file；遇到泛用名直接换成唯一时间戳名
+    const GENERIC_FILENAME_RE = /^(?:download|image|photo|video|file|blob|untitled)(?:\s*\(\d+\))?(?:\.[a-z0-9]{1,10})?$/i;
 
     function sanitizeName(value) {
         const raw = String(value || '').trim();
@@ -113,6 +115,15 @@
     // 纯 ASCII 兜底名,规避部分 ROM 对非 ASCII 文件名写入 MediaStore 的兼容问题
     function asciiName(mime) {
         return `rbq-draw-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.${extFromMime(mime)}`;
+    }
+
+    function ensureUniqueDownloadName(rawFileName, mime) {
+        const trimmed = String(rawFileName || '').trim();
+        if (!trimmed || GENERIC_FILENAME_RE.test(trimmed)) return asciiName(mime);
+        let name = sanitizeName(trimmed);
+        if (GENERIC_FILENAME_RE.test(name)) return asciiName(mime);
+        if (!/\.[a-z0-9]{1,10}$/i.test(name)) name = `${name}.${extFromMime(mime)}`;
+        return name;
     }
 
     const MIME_TYPE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]*\/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]*$/;
@@ -332,11 +343,7 @@
     async function saveBlobResilient(blob, rawFileName) {
         const attempts = [];
         const mime = resolveMime(blob, rawFileName);
-        const trimmedName = String(rawFileName || '').trim();
-        let nameOriginal = trimmedName ? sanitizeName(trimmedName) : asciiName(mime);
-        if (!/\.[a-z0-9]{1,10}$/i.test(nameOriginal)) {
-            nameOriginal = `${nameOriginal}.${extFromMime(mime)}`;
-        }
+        const nameOriginal = ensureUniqueDownloadName(rawFileName, mime);
         const nameAscii = asciiName(mime);
         const direct = await supportsDirectDownloads();
         const stagingDir = await createStagingDir();
@@ -404,9 +411,9 @@
         if (!bridge || typeof bridge.saveFileToDownloads !== 'function') return null;
         const orig = bridge.saveFileToDownloads.__rbqSaveFixOrig || bridge.saveFileToDownloads;
         wrappedBridgeSave = function (sourcePath, displayName, mimeType) {
-            const safeName = sanitizeName(displayName);
+            const safeName = ensureUniqueDownloadName(displayName, mimeType);
             if (safeName !== String(displayName || '')) {
-                console.warn(`${TAG} 检测到非法文件名,已自动修正: ${displayName} → ${safeName}`);
+                console.warn(`${TAG} 检测到非法或泛用重名文件名,已自动修正: ${displayName} → ${safeName}`);
             }
             try {
                 return orig.call(bridge, sourcePath, safeName, mimeType);

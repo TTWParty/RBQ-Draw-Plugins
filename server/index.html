@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0D0F14">
   <title>RBQ 提示词工坊 | Prompt Market</title>
   <!--OG_META_START-->
   <meta name="description" content="SillyTavern RBQ 生图扩展生态 · 社区画师串与提示词预设共享中心">
@@ -17,532 +18,715 @@
   <meta name="twitter:description" content="SillyTavern RBQ 生图扩展生态 · 社区画师串与提示词预设共享中心">
   <meta name="twitter:image" content="https://market.rbq.my/previews/kami-greenhouse-girl.webp">
   <!--OG_META_END-->
-  <link rel="icon" href="/favicon.ico">
-  <!-- Font Awesome 6 Icons (with CDN fallback) -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" onerror="this.onerror=null;this.href='https://unpkg.com/@fortawesome/fontawesome-free@6.5.1/css/all.min.css'">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=fluff1">
+  <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png?v=fluff1">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=fluff1">
+  <link rel="icon" href="/favicon.ico?v=fluff1">
+  <script>
+    /* Shared rbq_theme contract (auto | light | dark) with rbq.my & gnai.rbq.my */
+    (function () {
+      var KEY = 'rbq_theme';
+      var d = document.documentElement;
+      var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
+      var ICONS = {
+        auto: '<svg class="ico" width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" stroke="none"/></svg>',
+        light: '<svg class="ico" width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+        dark: '<svg class="ico" width="16" height="16" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>'
+      };
+      var TITLES = { auto: '跟随系统', light: '浅色画廊', dark: '深色画廊' };
+      function getPref() {
+        try {
+          var v = localStorage.getItem(KEY);
+          return (v === 'light' || v === 'dark') ? v : 'auto';
+        } catch (e) { return 'auto'; }
+      }
+      function applyTheme() {
+        var pref = getPref();
+        var eff = pref === 'auto' ? (mq && mq.matches ? 'light' : 'dark') : pref;
+        d.setAttribute('data-theme-pref', pref);
+        d.setAttribute('data-theme', eff);
+        d.style.colorScheme = eff;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', eff === 'light' ? '#F7F7F5' : '#0D0F14');
+        var btn = document.getElementById('theme-toggle');
+        if (btn) {
+          btn.innerHTML = ICONS[pref];
+          var label = '主题：' + TITLES[pref] + '（点击切换）';
+          btn.title = label;
+          btn.setAttribute('aria-label', label);
+        }
+      }
+      window.rbqTheme = {
+        get: getPref,
+        apply: applyTheme,
+        cycle: function () {
+          var next = { auto: 'light', light: 'dark', dark: 'auto' }[getPref()];
+          try { localStorage.setItem(KEY, next); } catch (e) {}
+          applyTheme();
+        }
+      };
+      applyTheme();
+      if (mq) {
+        if (mq.addEventListener) mq.addEventListener('change', applyTheme);
+        else if (mq.addListener) mq.addListener(applyTheme);
+      }
+      window.addEventListener('storage', function (e) { if (e.key === KEY) applyTheme(); });
+      document.addEventListener('DOMContentLoaded', applyTheme);
+    })();
+  </script>
   <style>
-    :root {
-      --bg-base: #07090e;
-      --bg-card: rgba(18, 24, 38, 0.85);
-      --bg-card-hover: rgba(28, 38, 62, 0.95);
-      --bg-glass: rgba(15, 23, 42, 0.75);
-      --border-subtle: rgba(255, 255, 255, 0.08);
-      --border-hover: rgba(168, 85, 247, 0.4);
-      --primary: #a855f7;
-      --primary-glow: rgba(168, 85, 247, 0.35);
-      --accent-cyan: #38bdf8;
-      --accent-gold: #f59e0b;
-      --accent-rose: #f43f5e;
-      --accent-emerald: #10b981;
-      --text-main: #f8fafc;
-      --text-muted: #94a3b8;
-      --text-dim: #64748b;
+    /* ═══════════════════════════════════════════════════════════════════════════
+       RBQ Prompt Market (market.rbq.my) | Fluff Lab Gallery Design System
+       - Palette: Porcelain #F5F6F8 · Deep Forest #111318 · Persimmon #FF5A36 · Butter #FFD23F
+       - Strict 3-size body discipline (--t-h2 / --t-body / --t-sm), zero < 13px text
+       - Gallery-first opening (no marketing hero, zero neon purple, zero external CDN)
+       ═══════════════════════════════════════════════════════════════════════════ */
+    :root,
+    :root[data-theme="dark"] {
+      --bg: #0D0F14;
+      --bg-subtle: #12151C;
+      --surface: #161A23;
+      --surface-elevated: #1C212D;
+      --surface-hover: #222836;
+      --bar-bg: rgba(13, 15, 20, 0.90);
+      --input-bg: #131720;
+      --media-bg: #090A0E;
+
+      --ink: #F5F6F8;
+      --ink-body: #C8CED8;
+      --ink-muted: #8790A1;
+
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.22);
+
+      --accent: #FF5A36;
+      --accent-hover: #E84B28;
+      --accent-soft: rgba(255, 90, 54, 0.14);
+      --butter: #F0C265;
+      --butter-soft: rgba(240, 194, 101, 0.14);
+
+      --ok: #22C55E;
+      --ok-soft: rgba(34, 197, 94, 0.14);
+      --danger: #F87171;
+      --danger-soft: rgba(248, 113, 113, 0.14);
+
+      --cta-bg: #F5F6F8;
+      --cta-hover: #FFFFFF;
+      --cta-ink: #0D0F14;
+
+      --overlay-bg: rgba(8, 10, 14, 0.82);
+      --shadow-card: 0 12px 32px rgba(0, 0, 0, 0.36);
+      --shadow-modal: 0 28px 72px rgba(0, 0, 0, 0.65);
+
+      /* Strict 3-size body scale */
+      --t-h2: clamp(1.25rem, 2vw, 1.5rem);
+      --t-body: 0.9375rem;   /* 15px */
+      --t-sm: 0.84375rem;    /* 13.5px, never < 13px */
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
       --radius-sm: 8px;
-      --radius-md: 14px;
-      --radius-lg: 20px;
-      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --radius-md: 12px;
+      --radius-lg: 16px;
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root[data-theme="light"] {
+      --bg: #F7F7F5;
+      --bg-subtle: #EFEFED;
+      --surface: #FFFFFF;
+      --surface-elevated: #FFFFFF;
+      --surface-hover: #EAEAE7;
+      --bar-bg: rgba(247, 247, 245, 0.92);
+      --input-bg: #EFEFED;
+      --media-bg: #EAEAE7;
+
+      --ink: #111318;
+      --ink-body: #3A3F4B;
+      --ink-muted: #68707E;
+
+      --border: rgba(17, 19, 24, 0.09);
+      --border-strong: rgba(17, 19, 24, 0.22);
+
+      --accent: #D94120;
+      --accent-hover: #BF3618;
+      --accent-soft: rgba(217, 65, 32, 0.10);
+      --butter: #B45309;
+      --butter-soft: rgba(245, 158, 11, 0.18);
+
+      --ok: #15803D;
+      --ok-soft: rgba(21, 128, 61, 0.10);
+      --danger: #DC2626;
+      --danger-soft: rgba(220, 38, 38, 0.10);
+
+      --cta-bg: #111318;
+      --cta-hover: #242833;
+      --cta-ink: #F7F7F5;
+
+      --overlay-bg: rgba(17, 19, 24, 0.56);
+      --shadow-card: 0 10px 28px rgba(17, 19, 24, 0.08);
+      --shadow-modal: 0 28px 72px rgba(17, 19, 24, 0.22);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    [hidden] { display: none !important; }
 
     body {
-      background-color: var(--bg-base);
-      background-image: 
-        radial-gradient(circle at 15% 15%, rgba(168, 85, 247, 0.08) 0%, transparent 40%),
-        radial-gradient(circle at 85% 20%, rgba(56, 189, 248, 0.07) 0%, transparent 45%),
-        radial-gradient(circle at 50% 80%, rgba(244, 63, 94, 0.05) 0%, transparent 50%);
-      background-attachment: fixed;
-      color: var(--text-main);
+      background-color: var(--bg);
+      color: var(--ink-body);
       font-family: var(--font-sans);
-      min-height: 100vh;
+      font-size: var(--t-body);
+      line-height: 1.55;
+      font-variant-numeric: tabular-nums;
+      min-height: 100dvh;
       display: flex;
       flex-direction: column;
       overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
     }
 
-    /* ── 顶部导航栏 ── */
+    a { color: inherit; text-decoration: none; }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { background: none; border: 0; cursor: pointer; }
+    img { display: block; max-width: 100%; }
+    :focus:not(:focus-visible) { outline: none; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    .ico {
+      display: inline-block;
+      flex-shrink: 0;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.85;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .ico-fill { fill: currentColor; stroke: currentColor; }
+    .spinning { animation: spin 0.8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .wrap {
+      width: 100%;
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 0 28px;
+    }
+
+    /* ── 1. Compact Single-Line Sticky Topbar ── */
     header {
       position: sticky;
       top: 0;
       z-index: 100;
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      background: rgba(7, 9, 14, 0.82);
-      border-bottom: 1px solid var(--border-subtle);
-      padding: 12px 24px;
+      background: var(--bar-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--border);
     }
 
     .header-container {
-      max-width: 1440px;
-      margin: 0 auto;
+      height: 60px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
-      flex-wrap: wrap;
+      gap: 20px;
     }
 
     .brand {
-      display: flex;
+      display: inline-flex;
       align-items: center;
-      gap: 12px;
-      text-decoration: none;
-      color: #fff;
+      gap: 11px;
+      flex-shrink: 0;
+      color: var(--ink);
     }
 
     .brand-icon {
-      width: 38px;
-      height: 38px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, #a855f7, #6366f1);
-      display: flex;
+      width: 34px;
+      height: 34px;
+      display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 18px;
-      color: #fff;
-      box-shadow: 0 4px 16px var(--primary-glow);
+      flex-shrink: 0;
+      transition: transform 180ms var(--ease-out);
     }
+    .brand:hover .brand-icon { transform: scale(1.05) rotate(-3deg); }
 
     .brand-title {
-      font-size: 18px;
+      font-size: 1.125rem;
       font-weight: 800;
-      letter-spacing: -0.02em;
-      background: linear-gradient(135deg, #fff 30%, #cbd5e1 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
+      letter-spacing: -0.025em;
+      color: var(--ink);
+      white-space: nowrap;
+      line-height: 1.15;
     }
 
-    .brand-subtitle {
-      font-size: 11px;
-      color: var(--text-dim);
-      font-weight: 500;
-      margin-top: 1px;
-    }
-
-    /* 搜索栏 */
+    /* Integrated Search */
     .search-bar {
       flex: 1;
       max-width: 440px;
-      min-width: 200px;
+      min-width: 180px;
       position: relative;
     }
 
     .search-bar input {
       width: 100%;
       height: 40px;
-      background: rgba(30, 41, 59, 0.6);
-      border: 1px solid var(--border-subtle);
-      border-radius: 20px;
-      padding: 0 16px 0 38px;
-      color: #fff;
-      font-size: 13px;
-      outline: none;
-      transition: all 0.25s ease;
+      background: var(--input-bg);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 0 16px 0 40px;
+      color: var(--ink);
+      font-size: var(--t-sm);
+      transition: border-color 180ms var(--ease-out), background-color 180ms var(--ease-out);
     }
 
+    .search-bar input::placeholder { color: var(--ink-muted); }
+    .search-bar input:hover { border-color: var(--border-strong); }
     .search-bar input:focus {
-      background: rgba(30, 41, 59, 0.95);
-      border-color: var(--primary);
-      box-shadow: 0 0 12px var(--primary-glow);
+      border-color: var(--accent);
+      background: var(--surface);
+      outline: none;
     }
 
-    .search-bar i {
+    .search-bar .search-ico {
       position: absolute;
       left: 14px;
       top: 50%;
       transform: translateY(-50%);
-      color: var(--text-dim);
-      font-size: 13px;
+      color: var(--ink-muted);
       pointer-events: none;
     }
 
-    /* 导航右侧按钮群 */
+    /* Single-line right controls: quiet utilities + 1 primary control */
     .header-actions {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 6px;
+      flex-shrink: 0;
     }
 
+    .nav-link-quiet {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 36px;
+      padding: 0 10px;
+      border-radius: var(--radius-sm);
+      font-size: var(--t-sm);
+      font-weight: 500;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      transition: color 160ms var(--ease-out), background-color 160ms var(--ease-out);
+    }
+    .nav-link-quiet:hover { color: var(--ink); background: var(--surface-hover); }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--radius-sm);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink-muted);
+      transition: color 160ms var(--ease-out), background-color 160ms var(--ease-out);
+    }
+    .icon-btn:hover { color: var(--ink); background: var(--surface-hover); }
+
+    /* Buttons (strict semantic hierarchy) */
     .btn {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 8px 14px;
-      border-radius: 20px;
-      font-size: 12px;
+      justify-content: center;
+      gap: 7px;
+      height: 38px;
+      padding: 0 15px;
+      border-radius: var(--radius-sm);
+      font-size: var(--t-sm);
       font-weight: 600;
-      border: 1px solid var(--border-subtle);
-      background: rgba(30, 41, 59, 0.6);
-      color: var(--text-main);
-      cursor: pointer;
-      text-decoration: none;
-      transition: all 0.2s ease;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
       white-space: nowrap;
+      transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out), color 160ms var(--ease-out), transform 160ms var(--ease-out);
     }
-
-    .btn:hover {
-      background: rgba(51, 65, 85, 0.8);
-      border-color: rgba(255, 255, 255, 0.2);
-      transform: translateY(-1px);
-    }
+    .btn:hover { background: var(--surface-hover); border-color: var(--border-strong); }
+    .btn:active { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
     .btn-primary {
-      background: linear-gradient(135deg, #a855f7, #6366f1);
+      background: var(--cta-bg);
       border-color: transparent;
-      color: #fff;
-      box-shadow: 0 4px 12px var(--primary-glow);
+      color: var(--cta-ink);
     }
-
     .btn-primary:hover {
-      background: linear-gradient(135deg, #9333ea, #4f46e5);
-      box-shadow: 0 6px 16px rgba(168, 85, 247, 0.5);
-    }
-
-    .btn-gold {
-      background: linear-gradient(135deg, rgba(245, 158, 11, 0.2), rgba(217, 119, 6, 0.3));
-      border-color: rgba(245, 158, 11, 0.4);
-      color: #fbbf24;
-    }
-
-    .btn-gold:hover {
-      background: linear-gradient(135deg, rgba(245, 158, 11, 0.3), rgba(217, 119, 6, 0.45));
-      border-color: #f59e0b;
-    }
-
-    /* ── 工具过滤条 ── */
-    .toolbar-section {
-      max-width: 1440px;
-      margin: 16px auto 0;
-      padding: 0 24px;
-      width: 100%;
-    }
-
-    .toolbar-container {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .model-tabs {
-      display: flex;
-      gap: 8px;
-      overflow-x: auto;
-      padding-bottom: 4px;
-      scrollbar-width: none;
-    }
-
-    .model-tabs::-webkit-scrollbar { display: none; }
-
-    .tab-item {
-      padding: 7px 15px;
-      border-radius: 12px;
-      font-size: 12px;
-      font-weight: 700;
-      background: rgba(30, 41, 59, 0.45);
-      border: 1px solid var(--border-subtle);
-      color: var(--text-muted);
-      cursor: pointer;
-      transition: all 0.2s ease;
-      white-space: nowrap;
-      user-select: none;
-    }
-
-    .tab-item:hover {
-      color: #fff;
-      background: rgba(51, 65, 85, 0.6);
-    }
-
-    .tab-item.active {
-      background: linear-gradient(135deg, #a855f7, #6366f1);
+      background: var(--cta-hover);
       border-color: transparent;
-      color: #fff;
-      box-shadow: 0 4px 12px var(--primary-glow);
+      color: var(--cta-ink);
     }
 
-    .tab-item.mine-tab.active {
-      background: linear-gradient(135deg, #f59e0b, #d97706);
-      box-shadow: 0 4px 12px rgba(245, 158, 11, 0.35);
+    .btn-accent {
+      background: var(--accent);
+      border-color: transparent;
+      color: #FFFFFF;
+    }
+    .btn-accent:hover {
+      background: var(--accent-hover);
+      border-color: transparent;
+      color: #FFFFFF;
     }
 
-    .tab-item.liked-tab.active {
-      background: linear-gradient(135deg, #f43f5e, #e11d48);
-      box-shadow: 0 4px 12px rgba(244, 63, 94, 0.35);
+    .btn-ghost-danger {
+      background: transparent;
+      border-color: var(--border);
+      color: var(--danger);
+    }
+    .btn-ghost-danger:hover {
+      background: var(--danger-soft);
+      border-color: var(--danger);
     }
 
-    .sub-filter-row {
+    .btn-creator-header {
+      height: 34px;
+      padding: 0 13px;
+      border-radius: 8px;
+      margin-left: 2px;
+      background: transparent;
+      border-color: var(--border-strong);
+      color: var(--ink);
+    }
+    .btn-creator-header:hover {
+      background: var(--surface-hover);
+      border-color: var(--ink);
+    }
+    .btn-creator-header.is-bound {
+      background: var(--accent-soft);
+      border-color: rgba(255, 90, 54, 0.35);
+      color: var(--accent);
+    }
+
+    /* ── 2. Connected Gallery Filter Toolbar (Streamlined 2-Row Rhythm) ── */
+    .toolbar-section {
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+    }
+
+    .toolbar-primary {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
+      gap: 16px;
+      min-height: 46px;
+    }
+
+    /* Underline Tabs for Model / View Selection */
+    .model-tabs {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .model-tabs::-webkit-scrollbar { display: none; }
+
+    .tab-item {
+      position: relative;
+      padding: 12px 0;
+      font-size: var(--t-body);
+      font-weight: 600;
+      color: var(--ink-muted);
+      cursor: pointer;
+      white-space: nowrap;
+      user-select: none;
+      transition: color 160ms var(--ease-out);
+    }
+    .tab-item:hover { color: var(--ink); }
+    .tab-item.active { color: var(--ink); }
+    .tab-item::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 2px;
+      background: var(--accent);
+      transform: scaleX(0);
+      transform-origin: left center;
+      transition: transform 200ms var(--ease-out);
+    }
+    .tab-item.active::after { transform: scaleX(1); }
+
+    .sort-control {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-shrink: 0;
+    }
+
+    .stats-badge {
+      font-size: var(--t-sm);
+      color: var(--ink-muted);
+      white-space: nowrap;
+    }
+
+    .sort-select {
+      height: 34px;
+      background: var(--input-bg);
+      border: 1px solid var(--border);
+      color: var(--ink);
+      border-radius: var(--radius-sm);
+      padding: 0 28px 0 11px;
+      font-size: var(--t-sm);
+      font-weight: 500;
+      cursor: pointer;
+      transition: border-color 160ms var(--ease-out);
+    }
+    .sort-select:hover { border-color: var(--border-strong); }
+    .sort-select option { background: var(--surface); color: var(--ink); }
+
+    /* Secondary Tag Rail + Quiet Community Notice */
+    .sub-filter-band {
+      padding: 8px 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
     }
 
     .tag-pills {
       display: flex;
       align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
+      gap: 18px;
+      overflow-x: auto;
+      scrollbar-width: none;
       flex: 1;
+      padding: 2px 24px 2px 0;
+      -webkit-mask-image: linear-gradient(to right, #000 92%, transparent 100%);
+      mask-image: linear-gradient(to right, #000 92%, transparent 100%);
     }
+    .tag-pills::-webkit-scrollbar { display: none; }
 
     .tag-pill {
-      font-size: 11px;
-      padding: 4px 10px;
-      border-radius: 14px;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid var(--border-subtle);
-      color: #cbd5e1;
-      cursor: pointer;
-      transition: all 0.2s;
-      user-select: none;
-    }
-
-    .tag-pill:hover, .tag-pill.active {
-      background: rgba(168, 85, 247, 0.2);
-      border-color: rgba(168, 85, 247, 0.6);
-      color: #e9d5ff;
-    }
-
-    .sort-control {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .sort-select {
-      background: rgba(30, 41, 59, 0.6);
-      border: 1px solid var(--border-subtle);
-      color: #cbd5e1;
-      border-radius: 8px;
-      padding: 6px 10px;
-      font-size: 12px;
-      font-weight: 600;
-      outline: none;
-      cursor: pointer;
-    }
-
-    .sort-select option {
-      background: #0f172a;
-      color: #fff;
-    }
-
-    .stats-badge {
-      font-size: 12px;
-      color: var(--text-dim);
+      position: relative;
+      font-size: var(--t-sm);
       font-weight: 500;
+      padding: 4px 0;
+      border-radius: 0;
+      color: var(--ink-muted);
+      cursor: pointer;
+      white-space: nowrap;
+      user-select: none;
+      transition: color 160ms var(--ease-out);
     }
+    .tag-pill:hover { color: var(--ink); }
+    .tag-pill.active {
+      color: var(--ink);
+      font-weight: 700;
+    }
+    .tag-pill.active::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -2px;
+      height: 2px;
+      background: var(--accent);
+    }
+    .tag-pill .tag-count { opacity: 0.65; margin-left: 3px; }
 
-    /* ── 瀑布流/展厅网格 ── */
+    .notice-inline-link {
+      font-size: var(--t-sm);
+      font-weight: 500;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: color 160ms var(--ease-out);
+    }
+    .notice-inline-link:hover { color: var(--accent); }
+
+    /* ── 3. Gallery Artwork Grid (Art-First, Uncluttered Frames) ── */
     main {
-      max-width: 1440px;
-      margin: 16px auto 40px;
-      padding: 0 24px;
-      width: 100%;
+      padding: 24px 0 56px;
       flex: 1;
     }
 
     .cards-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-      gap: 20px;
-    }
-
-    @media (max-width: 640px) {
-      .cards-grid {
-        grid-template-columns: repeat(2, 1fr);
-        gap: 12px;
-      }
-      header { padding: 10px 14px; }
-      .toolbar-section, main { padding: 0 14px; }
+      grid-template-columns: repeat(auto-fill, minmax(238px, 1fr));
+      gap: 24px 20px;
     }
 
     .preset-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-md);
-      overflow: hidden;
       display: flex;
       flex-direction: column;
-      position: relative;
       cursor: pointer;
-      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+      position: relative;
+      transition: transform 200ms var(--ease-out);
     }
-
-    .preset-card:hover {
-      transform: translateY(-5px);
-      background: var(--bg-card-hover);
-      border-color: var(--border-hover);
-      box-shadow: 0 12px 30px rgba(168, 85, 247, 0.18);
-    }
+    .preset-card:hover { transform: translateY(-3px); }
 
     .card-media {
       position: relative;
       width: 100%;
       aspect-ratio: 3 / 4;
-      background: #0f172a;
+      background: var(--media-bg);
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
       overflow: hidden;
+      transition: border-color 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
+    }
+    .preset-card:hover .card-media {
+      border-color: var(--border-strong);
+      box-shadow: var(--shadow-card);
     }
 
     .card-media img {
       width: 100%;
       height: 100%;
       object-fit: cover;
-      transition: transform 0.4s ease;
-      display: block;
+      transition: transform 360ms var(--ease-out);
     }
+    .preset-card:hover .card-media img { transform: scale(1.03); }
 
-    .preset-card:hover .card-media img {
-      transform: scale(1.04);
-    }
-
-    /* 悬浮角标 */
-    .media-badge-top-left {
-      position: absolute;
-      top: 8px;
-      left: 8px;
-      background: rgba(15, 23, 42, 0.85);
-      backdrop-filter: blur(8px);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      border-radius: 6px;
-      padding: 3px 7px;
-      font-size: 10px;
-      font-weight: 800;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      color: #38bdf8;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.4);
-    }
-
-    .media-badge-top-left.v5 { color: #f0abfc; border-color: rgba(217, 70, 239, 0.35); }
-    .media-badge-top-left.v4, .media-badge-top-left.v4-5, .media-badge-top-left.v4_5 { color: #7dd3fc; border-color: rgba(56, 189, 248, 0.35); }
-    .media-badge-top-left.general { color: #34d399; border-color: rgba(16, 185, 129, 0.35); }
-    .media-badge-top-left.comfyui { color: #fb923c; border-color: rgba(251, 146, 60, 0.3); }
-
-    .media-badge-top-right {
-      position: absolute;
-      top: 8px;
-      right: 8px;
-      background: linear-gradient(135deg, rgba(245, 158, 11, 0.9), rgba(217, 119, 6, 0.95));
-      border: 1px solid rgba(255, 255, 255, 0.3);
-      border-radius: 6px;
-      padding: 3px 7px;
-      font-size: 10px;
-      font-weight: 800;
-      color: #fff;
-      box-shadow: 0 2px 8px rgba(245, 158, 11, 0.4);
-    }
-
-    /* 卡片悬浮快捷操作栏 */
+    /* Clear One-Click Bottom Action Bar (Revealed on Hover / Focus) */
     .card-hover-actions {
       position: absolute;
-      bottom: 0;
       left: 0;
       right: 0;
-      padding: 8px;
-      background: linear-gradient(to top, rgba(7, 9, 14, 0.92) 0%, rgba(7, 9, 14, 0.5) 70%, transparent 100%);
+      bottom: 0;
       display: flex;
-      justify-content: flex-end;
+      align-items: center;
+      justify-content: space-between;
       gap: 6px;
+      padding: 28px 10px 10px;
+      background: linear-gradient(180deg, transparent 0%, rgba(11, 13, 19, 0.84) 100%);
       opacity: 0;
       transform: translateY(6px);
-      transition: all 0.2s ease;
+      transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
       z-index: 5;
     }
-
-    .preset-card:hover .card-hover-actions {
+    .preset-card:hover .card-hover-actions,
+    .preset-card:focus-within .card-hover-actions {
       opacity: 1;
       transform: translateY(0);
     }
 
-    @media (hover: none), (max-width: 640px) {
-      .card-hover-actions {
-        opacity: 1;
-        transform: translateY(0);
-      }
+    .card-copy-pill {
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.94);
+      color: #111318;
+      font-size: var(--t-sm);
+      font-weight: 680;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out);
+    }
+    .card-copy-pill:hover {
+      background: #FF5A36;
+      color: #FFFFFF;
+    }
+
+    .card-mini-icons {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
     }
 
     .action-icon-btn {
       width: 30px;
       height: 30px;
-      border-radius: 8px;
-      background: rgba(30, 41, 59, 0.85);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      color: #fff;
-      display: flex;
+      border-radius: 7px;
+      background: rgba(14, 16, 22, 0.68);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #F5F6F8;
+      display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 11px;
-      cursor: pointer;
-      transition: all 0.15s;
+      transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out), border-color 150ms var(--ease-out);
     }
+    .action-icon-btn:hover { background: #FF5A36; border-color: transparent; color: #FFFFFF; }
+    .action-icon-btn.liked { color: #FF5A36; }
+    .action-icon-btn.liked:hover { background: #FF5A36; color: #FFFFFF; }
 
-    .action-icon-btn:hover {
-      background: var(--primary);
-      border-color: transparent;
-      transform: scale(1.08);
-    }
-
+    /* Clean Plain-Typographic Caption Below Artwork (No Corner Pills!) */
     .card-info {
-      padding: 12px;
+      padding: 11px 2px 2px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
-      flex: 1;
+      gap: 4px;
+    }
+
+    .card-title-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
     }
 
     .card-title {
-      font-size: 14px;
-      font-weight: 700;
-      color: #fff;
+      font-size: var(--t-body);
+      font-weight: 650;
+      color: var(--ink);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      letter-spacing: -0.01em;
     }
+
+    .card-model-label {
+      font-size: var(--t-sm);
+      font-weight: 600;
+      color: var(--ink-muted);
+      flex-shrink: 0;
+    }
+    .card-model-label.is-v5 { color: var(--accent); }
 
     .card-meta-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      font-size: 11px;
-      color: var(--text-dim);
+      gap: 8px;
+      font-size: var(--t-sm);
+      color: var(--ink-muted);
     }
 
     .card-author {
-      display: flex;
+      display: inline-flex;
       align-items: center;
-      gap: 4px;
-      color: var(--text-muted);
+      gap: 6px;
+      min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      max-width: 60%;
     }
-
-    .card-author i { font-size: 10px; }
+    .card-author-name { overflow: hidden; text-overflow: ellipsis; }
+    .card-meta-dot { opacity: 0.45; }
+    .card-owner-mark { color: var(--accent); font-weight: 600; flex-shrink: 0; }
+    .card-ref-mark { color: var(--ink-muted); flex-shrink: 0; }
 
     .card-stats {
-      display: flex;
+      display: inline-flex;
       align-items: center;
       gap: 10px;
+      flex-shrink: 0;
     }
 
     .card-stat-item {
-      display: flex;
+      display: inline-flex;
       align-items: center;
       gap: 4px;
-      color: var(--text-muted);
-      font-size: 11px;
+      color: var(--ink-muted);
+      font-size: var(--t-sm);
     }
+    .card-stat-item.liked { color: var(--accent); font-weight: 600; }
 
-    .card-stat-item.liked { color: var(--accent-rose); font-weight: 700; }
-    .card-stat-item i { font-size: 11px; }
-
-    /* ── 详情弹窗 (Modal) ── */
+    /* ── 4. Modals (Clean Two-Column Artwork Inspection & Theme-Aware Forms) ── */
     .modal-overlay {
       position: fixed;
       inset: 0;
-      background: rgba(3, 7, 18, 0.78);
+      background: var(--overlay-bg);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
       z-index: 2000;
@@ -552,177 +736,432 @@
       padding: 20px;
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.25s ease;
+      transition: opacity 200ms var(--ease-out);
     }
-
-    .modal-overlay.open {
-      opacity: 1;
-      pointer-events: auto;
-    }
+    .modal-overlay.open { opacity: 1; pointer-events: auto; }
 
     .modal-card {
       width: 100%;
-      max-width: 960px;
-      max-height: 90vh;
-      background: #0f172a;
-      border: 1px solid rgba(255, 255, 255, 0.12);
+      max-width: 980px;
+      max-height: 90dvh;
+      background: var(--surface);
+      border: 1px solid var(--border);
       border-radius: var(--radius-lg);
-      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.7);
+      box-shadow: var(--shadow-modal);
       display: flex;
       overflow: hidden;
       position: relative;
-      transform: scale(0.96);
-      transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      transform: translateY(8px) scale(0.985);
+      transition: transform 220ms var(--ease-out);
     }
+    .modal-overlay.open .modal-card { transform: translateY(0) scale(1); }
 
-    .modal-overlay.open .modal-card {
-      transform: scale(1);
+    .modal-card-narrow {
+      max-width: 500px;
+      flex-direction: column;
+      padding: 26px;
+      overflow-y: auto;
     }
-
-    @media (max-width: 820px) {
-      .modal-card {
-        flex-direction: column;
-        max-height: 94vh;
-        overflow-y: auto;
-      }
+    .modal-card-form {
+      max-width: 580px;
+      flex-direction: column;
+      padding: 26px;
+      overflow-y: auto;
     }
 
     .modal-preview-pane {
-      flex: 0 0 380px;
-      background: #020617;
+      flex: 0 0 400px;
+      background: var(--media-bg);
       position: relative;
       display: flex;
       align-items: center;
       justify-content: center;
       overflow: hidden;
+      border-right: 1px solid var(--border);
     }
-
-    @media (max-width: 820px) {
-      .modal-preview-pane {
-        flex: none;
-        width: 100%;
-        max-height: 380px;
-      }
-    }
-
     .modal-preview-pane img {
       width: 100%;
       height: 100%;
       object-fit: contain;
       cursor: zoom-in;
+      transition: opacity 200ms var(--ease-out);
+    }
+
+    /* Connected Segmented Control for Benchmark vs Reference View */
+    .view-seg {
+      display: none;
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      z-index: 10;
+      background: rgba(14, 16, 22, 0.84);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      gap: 4px;
+    }
+    .view-seg-btn {
+      flex: 1;
+      height: 32px;
+      border-radius: 7px;
+      font-size: var(--t-sm);
+      font-weight: 600;
+      color: #B4C4BD;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
+    }
+    .view-seg-btn:hover { color: #F5F6F8; }
+    .view-seg-btn.is-active { background: #FF5A36; color: #FFFFFF; }
+
+    .modal-img-loading {
+      display: none;
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      background: rgba(14, 16, 22, 0.72);
+      backdrop-filter: blur(4px);
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 8px;
+      color: #F5F6F8;
+      font-size: var(--t-sm);
+      font-weight: 500;
+    }
+
+    .modal-img-caption {
+      display: none;
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      z-index: 10;
+      background: rgba(14, 16, 22, 0.82);
+      color: #F5F6F8;
+      font-size: var(--t-sm);
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
     }
 
     .modal-content-pane {
       flex: 1;
-      padding: 24px;
+      padding: 26px;
       display: flex;
       flex-direction: column;
       gap: 16px;
       overflow-y: auto;
-      background: #0b1120;
+      background: var(--surface);
     }
 
     .modal-close-btn {
       position: absolute;
-      top: 14px;
-      right: 14px;
-      width: 32px;
-      height: 32px;
-      border-radius: 50%;
-      background: rgba(30, 41, 59, 0.8);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      color: #fff;
-      display: flex;
+      top: 16px;
+      right: 16px;
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      color: var(--ink-muted);
+      display: inline-flex;
       align-items: center;
       justify-content: center;
-      cursor: pointer;
-      font-size: 13px;
       z-index: 10;
-      transition: all 0.2s;
+      transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out), border-color 160ms var(--ease-out);
+    }
+    .modal-close-btn:hover {
+      background: var(--surface-hover);
+      color: var(--ink);
+      border-color: var(--border-strong);
+    }
+    .modal-close-btn.is-static { position: static; }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .modal-head h3 {
+      font-size: var(--t-h2);
+      font-weight: 750;
+      letter-spacing: -0.02em;
+      color: var(--ink);
     }
 
-    .modal-close-btn:hover {
-      background: #f43f5e;
-      transform: rotate(90deg);
+    .detail-title-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding-right: 44px;
+    }
+    .detail-title {
+      font-size: var(--t-h2);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      color: var(--ink);
+      line-height: 1.25;
+    }
+    .detail-model-text {
+      font-size: var(--t-sm);
+      font-weight: 700;
+      color: var(--accent);
+    }
+    .detail-meta {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+      font-size: var(--t-sm);
+      color: var(--ink-muted);
+    }
+    .detail-meta-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .detail-meta strong { color: var(--ink); font-weight: 600; }
+
+    .detail-tags {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: var(--t-sm);
+      color: var(--ink-muted);
+    }
+
+    .detail-desc {
+      display: none;
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      border-left: 3px solid var(--accent);
+    }
+    .detail-desc-label {
+      font-size: var(--t-sm);
+      font-weight: 600;
+      color: var(--ink);
+      margin-bottom: 4px;
+    }
+    .detail-desc-body {
+      font-size: var(--t-sm);
+      color: var(--ink-body);
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
     }
 
     .prompt-box {
-      background: rgba(15, 23, 42, 0.85);
-      border: 1px solid var(--border-subtle);
-      border-radius: 10px;
-      padding: 12px;
-      position: relative;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
     }
 
     .prompt-box-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      font-size: 12px;
-      font-weight: 700;
-      margin-bottom: 6px;
+      gap: 8px;
+      font-size: var(--t-sm);
+      font-weight: 650;
+      color: var(--ink);
+      margin-bottom: 8px;
     }
-
-    .prompt-box-header.pos { color: #38bdf8; }
-    .prompt-box-header.neg { color: #f43f5e; }
+    .prompt-box-header.pos { color: var(--ink); }
+    .prompt-box-header.neg { color: var(--ink-muted); }
 
     .prompt-box-text {
-      font-size: 12px;
-      color: #cbd5e1;
-      line-height: 1.5;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      max-height: 110px;
+      font-size: var(--t-sm);
+      color: var(--ink-body);
+      line-height: 1.55;
+      font-family: var(--font-mono);
+      max-height: 118px;
       overflow-y: auto;
-      word-break: break-all;
+      word-break: break-word;
       white-space: pre-wrap;
       user-select: text;
     }
 
     .copy-sm-btn {
-      background: rgba(30, 41, 59, 0.6);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      color: #94a3b8;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
       border-radius: 6px;
-      padding: 3px 8px;
-      font-size: 11px;
-      cursor: pointer;
-      transition: all 0.2s;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink-body);
+      font-size: var(--t-sm);
+      font-weight: 500;
+      transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out), border-color 150ms var(--ease-out);
+    }
+    .copy-sm-btn:hover {
+      background: var(--cta-bg);
+      border-color: transparent;
+      color: var(--cta-ink);
     }
 
-    .copy-sm-btn:hover {
-      background: var(--primary);
-      color: #fff;
+    .params-section-label {
+      font-size: var(--t-sm);
+      font-weight: 600;
+      color: var(--ink-muted);
+      margin-bottom: 8px;
     }
 
     .params-grid {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 8px;
     }
 
     .param-box {
-      background: rgba(30, 41, 59, 0.5);
-      border: 1px solid var(--border-subtle);
-      border-radius: 8px;
-      padding: 8px;
+      background: var(--bg-subtle);
+      border-radius: var(--radius-sm);
+      padding: 10px 8px;
       text-align: center;
     }
-
     .param-box-label {
-      font-size: 10px;
-      color: var(--text-dim);
-      text-transform: uppercase;
-      font-weight: 700;
+      font-size: var(--t-sm);
+      color: var(--ink-muted);
     }
-
     .param-box-val {
-      font-size: 13px;
-      color: #fff;
+      font-size: var(--t-body);
+      color: var(--ink);
       font-weight: 700;
       margin-top: 2px;
+      word-break: break-word;
+      line-height: 1.3;
     }
 
-    /* ── Toast 提示 ── */
+    .modal-footer-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: auto;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .modal-footer-actions .btn-grow { flex: 1; }
+
+    /* Theme-Aware Form Controls */
+    .form-stack { display: flex; flex-direction: column; gap: 14px; }
+    .form-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .field-label {
+      display: block;
+      font-size: var(--t-sm);
+      font-weight: 600;
+      color: var(--ink);
+      margin-bottom: 6px;
+    }
+    .field-input,
+    .field-select,
+    .field-textarea {
+      width: 100%;
+      background: var(--input-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0 12px;
+      color: var(--ink);
+      font-size: var(--t-sm);
+      transition: border-color 160ms var(--ease-out);
+    }
+    .field-input, .field-select { height: 40px; }
+    .field-textarea { padding: 10px 12px; resize: vertical; line-height: 1.55; }
+    .field-mono { font-family: var(--font-mono); }
+    .field-input:focus, .field-select:focus, .field-textarea:focus {
+      border-color: var(--accent);
+      outline: none;
+    }
+
+    .edit-ref-box {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+    }
+    .edit-ref-thumb {
+      width: 58px;
+      aspect-ratio: 3 / 4;
+      border-radius: 6px;
+      overflow: hidden;
+      background: var(--media-bg);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      color: var(--ink-muted);
+    }
+    .edit-ref-thumb img { width: 100%; height: 100%; object-fit: cover; display: none; }
+
+    .notice-list { display: flex; flex-direction: column; gap: 14px; }
+    .notice-section {
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      font-size: var(--t-sm);
+      color: var(--ink-body);
+      line-height: 1.65;
+    }
+    .notice-section:last-child { border-bottom: 0; padding-bottom: 0; }
+    .notice-section h4 {
+      font-size: var(--t-body);
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 6px;
+    }
+    .notice-section a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+
+    /* Lightbox */
+    #img-lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 2200;
+      background: rgba(6, 14, 12, 0.94);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 200ms var(--ease-out);
+    }
+    #img-lightbox.open { opacity: 1; pointer-events: auto; }
+    #img-lightbox img {
+      max-width: 94vw;
+      max-height: 92dvh;
+      object-fit: contain;
+      border-radius: var(--radius-md);
+      cursor: zoom-out;
+    }
+    #lightbox-close-btn {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      z-index: 2201;
+      width: 42px;
+      height: 42px;
+      background: rgba(20, 39, 34, 0.9);
+      color: #F5F6F8;
+      border-color: rgba(255, 255, 255, 0.18);
+    }
+
+    /* Toast */
     #toast-container {
       position: fixed;
       top: 20px;
@@ -733,322 +1172,306 @@
       gap: 8px;
       pointer-events: none;
     }
-
     .toast-msg {
-      background: rgba(15, 23, 42, 0.95);
-      backdrop-filter: blur(8px);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      border-left: 4px solid var(--primary);
-      border-radius: 8px;
-      padding: 10px 16px;
-      color: #fff;
-      font-size: 13px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border-strong);
+      border-left: 3px solid var(--accent);
+      border-radius: var(--radius-sm);
+      padding: 11px 16px;
+      color: var(--ink);
+      font-size: var(--t-sm);
       font-weight: 600;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      box-shadow: var(--shadow-card);
       pointer-events: auto;
-      animation: toastIn 0.25s ease forwards;
       display: flex;
       align-items: center;
       gap: 8px;
+      transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+      animation: toastIn 200ms var(--ease-out) forwards;
     }
-
-    .toast-msg.success { border-left-color: var(--accent-emerald); }
-    .toast-msg.error { border-left-color: var(--accent-rose); }
-    .toast-msg.info { border-left-color: var(--accent-cyan); }
-
+    .toast-msg.success { border-left-color: var(--ok); }
+    .toast-msg.error { border-left-color: var(--danger); }
     @keyframes toastIn {
-      from { opacity: 0; transform: translateY(-10px); }
+      from { opacity: 0; transform: translateY(-8px); }
       to { opacity: 1; transform: translateY(0); }
     }
 
-    /* ── 空状态与加载中 ── */
+    /* Empty State */
     .empty-state {
       text-align: center;
-      padding: 60px 20px;
-      color: var(--text-dim);
+      padding: 72px 20px;
+      color: var(--ink-muted);
     }
-    .empty-state i { font-size: 44px; margin-bottom: 12px; opacity: 0.5; }
-    .empty-state p { font-size: 14px; font-weight: 500; }
+    .empty-state .empty-title {
+      font-size: var(--t-body);
+      font-weight: 650;
+      color: var(--ink);
+      margin-top: 12px;
+    }
+    .empty-state .empty-sub {
+      font-size: var(--t-sm);
+      color: var(--ink-muted);
+      margin-top: 6px;
+    }
 
     /* Footer */
     footer {
-      border-top: 1px solid var(--border-subtle);
-      padding: 24px;
-      text-align: center;
-      font-size: 12px;
-      color: var(--text-dim);
-      background: rgba(7, 9, 14, 0.6);
+      border-top: 1px solid var(--border);
+      padding: 24px 0;
+      font-size: var(--t-sm);
+      color: var(--ink-muted);
       margin-top: auto;
     }
-
-    footer a { color: var(--primary); text-decoration: none; }
-    footer a:hover { text-decoration: underline; }
-
-    #modal-img { cursor: zoom-in; }
-    .edit-params-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-
-    #img-lightbox {
-      position: fixed;
-      inset: 0;
-      z-index: 2000;
-      background: rgba(3, 5, 10, 0.92);
-      backdrop-filter: blur(8px);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s ease;
-    }
-    #img-lightbox.open {
-      opacity: 1;
-      pointer-events: auto;
-    }
-    #img-lightbox img {
-      max-width: 94vw;
-      max-height: 92dvh;
-      object-fit: contain;
-      border-radius: 10px;
-      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.75);
-      cursor: zoom-out;
-    }
-    #lightbox-close-btn {
-      position: fixed;
-      top: 16px;
-      right: 16px;
-      z-index: 2001;
-      width: 44px;
-      height: 44px;
-    }
-
-    /* ── 公益社区声明条与弹窗样式 ── */
-    .market-notice-bar {
-      background: rgba(15, 23, 42, 0.72);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-      padding: 7px 24px;
-      font-size: 12px;
-      color: #94a3b8;
-    }
-    .market-notice-inner {
-      max-width: 1440px;
-      margin: 0 auto;
+    .footer-inner {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 12px;
       flex-wrap: wrap;
-      line-height: 1.5;
     }
-    .notice-inline-link {
-      background: none;
-      border: none;
-      padding: 0;
-      color: #7dd3fc;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      white-space: nowrap;
-      font-family: inherit;
-    }
-    .notice-inline-link:hover {
-      text-decoration: underline;
-      color: #bae6fd;
-    }
-    .notice-section {
-      background: rgba(15, 23, 42, 0.68);
-      border: 1px solid var(--border-subtle);
-      border-radius: 10px;
-      padding: 12px 14px;
-      font-size: 12.5px;
-      color: #cbd5e1;
-      line-height: 1.65;
-    }
-    .notice-section h4 {
-      margin: 0 0 6px 0;
-      font-size: 13px;
-      font-weight: 700;
-      color: #f1f5f9;
+    .footer-links {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 16px;
+      flex-wrap: wrap;
     }
-    .notice-section a {
-      color: #38bdf8;
-      text-decoration: none;
+    .footer-links a,
+    .footer-links button {
+      color: var(--ink-muted);
+      transition: color 160ms var(--ease-out);
     }
-    .notice-section a:hover {
-      text-decoration: underline;
+    .footer-links a:hover,
+    .footer-links button:hover { color: var(--accent); }
+
+    /* Responsive */
+    @media (hover: none), (max-width: 720px) {
+      .card-hover-actions { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 900px) {
+      .modal-card { flex-direction: column; max-height: 94dvh; overflow-y: auto; }
+      .modal-preview-pane { flex: none; width: 100%; max-height: 360px; border-right: 0; border-bottom: 1px solid var(--border); }
+      .nav-hide-md { display: none; }
+    }
+
+    @media (max-width: 680px) {
+      .wrap { padding: 0 16px; }
+      .header-container {
+        height: auto;
+        padding: 10px 0;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .search-bar {
+        order: 3;
+        flex: 1 0 100%;
+        max-width: none;
+      }
+      .toolbar-primary {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+        padding-bottom: 10px;
+      }
+      .model-tabs { gap: 18px; }
+      .tab-item { padding: 12px 0; }
+      .sort-control { justify-content: space-between; }
+      .sub-filter-band { flex-direction: column; align-items: stretch; gap: 8px; }
+      .cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; }
+      .params-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .form-grid-2 { grid-template-columns: 1fr; }
+      .btn-creator-header span { max-width: 84px; overflow: hidden; text-overflow: ellipsis; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
     }
   </style>
 </head>
 <body>
+  <!-- Inline Vector Icon Sprite (Zero external font/icon CDN) -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></symbol>
+    <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></symbol>
+    <symbol id="i-loader" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></symbol>
+  </svg>
 
-  <!-- 顶部导航 -->
+  <!-- 1. Compact Single-Line Sticky Header -->
   <header>
-    <div class="header-container">
-      <a href="/" class="brand">
-        <div class="brand-icon">
-          <i class="fa-solid fa-wand-magic-sparkles"></i>
-        </div>
-        <div>
-          <div class="brand-title">RBQ 提示词工坊</div>
-          <div class="brand-subtitle">Prompt Market · Web Portal</div>
-        </div>
+    <div class="wrap header-container">
+      <a href="/" class="brand" aria-label="RBQ 提示词工坊首页">
+        <span class="brand-icon">
+          <img src="/brand/rbq-market.svg?v=fluff1" width="34" height="34" alt="">
+        </span>
+        <span class="brand-title">RBQ 提示词工坊</span>
       </a>
 
-      <!-- 搜索框 -->
       <div class="search-bar">
-        <i class="fa-solid fa-magnifying-glass"></i>
-        <input type="text" id="search-input" placeholder="搜索画师串、标题、标签或作者...">
+        <svg class="ico search-ico" width="16" height="16"><use href="#i-search"/></svg>
+        <input type="text" id="search-input" placeholder="搜索画师串、风格标签或作者..." aria-label="搜索提示词预设">
       </div>
 
-      <!-- 右侧动作 -->
       <div class="header-actions">
-        <button id="btn-creator-center" class="btn btn-gold">
-          <i class="fa-solid fa-crown"></i>
+        <a href="https://gnai.rbq.my/static/draw2/index.html" target="_blank" rel="noopener noreferrer" class="nav-link-quiet nav-hide-md">
+          <span>在线画板</span>
+          <svg class="ico" width="13" height="13"><use href="#i-arrow-up-right"/></svg>
+        </a>
+        <a href="https://rbq.my" target="_blank" rel="noopener noreferrer" class="nav-link-quiet nav-hide-md">
+          <span>官网</span>
+          <svg class="ico" width="13" height="13"><use href="#i-arrow-up-right"/></svg>
+        </a>
+        <button id="btn-notice" type="button" class="nav-link-quiet" title="查看社区共享与版权声明">声明</button>
+        <button id="btn-refresh" type="button" class="icon-btn" title="刷新预设列表" aria-label="刷新预设列表">
+          <svg class="ico" width="16" height="16"><use href="#i-refresh"/></svg>
+        </button>
+        <button id="theme-toggle" type="button" class="icon-btn" onclick="rbqTheme.cycle()" title="切换主题" aria-label="切换主题"></button>
+        <button id="btn-creator-center" type="button" class="btn btn-creator-header">
+          <svg class="ico" width="14" height="14"><use href="#i-key"/></svg>
           <span id="creator-btn-text">创作者中心</span>
         </button>
-        <button id="btn-refresh" class="btn">
-          <i class="fa-solid fa-rotate-right"></i>
-          <span>刷新</span>
-        </button>
-        <button id="btn-notice" class="btn" title="查看社区共享与版权/下架声明">
-          <i class="fa-solid fa-scale-balanced"></i>
-          <span>声明</span>
-        </button>
-        <a href="https://github.com/TTWParty/SillyTavern-RBQ-Draw" target="_blank" class="btn">
-          <i class="fa-brands fa-github"></i>
-          <span>酒馆插件</span>
-        </a>
       </div>
     </div>
   </header>
 
-  <!-- 工具过滤条 -->
-  <section class="toolbar-section">
-    <div class="toolbar-container">
-      <!-- 模型分类 Tabs -->
-      <div class="model-tabs" id="model-tabs">
-        <div class="tab-item active" data-model="all">🌌 全部预设</div>
-        <div class="tab-item" data-model="v5">✨ NAI V5</div>
-        <div class="tab-item" data-model="v4.5">🎨 NAI V4/4.5</div>
-        <div class="tab-item" data-model="general">🌐 通用</div>
-        <div class="tab-item mine-tab" data-model="mine">👑 我的上传</div>
-        <div class="tab-item liked-tab" data-model="liked">❤️ 已点赞</div>
+  <!-- 2. Connected Gallery Filter Toolbar -->
+  <section class="toolbar-section" aria-label="筛选与排序">
+    <div class="wrap">
+      <div class="toolbar-primary">
+        <div class="model-tabs" id="model-tabs" role="tablist" aria-label="模型分类">
+          <button type="button" role="tab" aria-selected="true" class="tab-item active" data-model="all">全部预设</button>
+          <button type="button" role="tab" aria-selected="false" class="tab-item" data-model="v5">NAI V5</button>
+          <button type="button" role="tab" aria-selected="false" class="tab-item" data-model="v4.5">NAI V4/4.5</button>
+          <button type="button" role="tab" aria-selected="false" class="tab-item" data-model="general">通用</button>
+          <button type="button" role="tab" aria-selected="false" class="tab-item mine-tab" data-model="mine">我的上传</button>
+          <button type="button" role="tab" aria-selected="false" class="tab-item liked-tab" data-model="liked">已点赞</button>
+        </div>
+
+        <div class="sort-control">
+          <span class="stats-badge" id="stats-badge">同基准人物 · 0 种画风对照</span>
+          <select id="sort-select" class="sort-select" aria-label="排序方式">
+            <option value="popular" selected>热门精选</option>
+            <option value="newest">最新发布</option>
+            <option value="likes">最多点赞</option>
+            <option value="downloads">最多下载</option>
+          </select>
+        </div>
       </div>
 
-      <!-- 二级过滤与排序 -->
-      <div class="sub-filter-row">
-        <!-- 标签胶囊列表 -->
-        <div class="tag-pills" id="tag-pills-container">
+      <div class="sub-filter-band">
+        <div class="tag-pills" id="tag-pills-container" aria-label="风格标签筛选">
           <span class="tag-pill active" data-tag="all">全部标签</span>
         </div>
-
-        <!-- 排序选择 -->
-        <div class="sort-control">
-          <select id="sort-select" class="sort-select">
-            <option value="likes">🔥 最多点赞</option>
-            <option value="downloads">📥 最多下载</option>
-            <option value="newest" selected>🕒 最新发布</option>
-          </select>
-          <div class="stats-badge" id="stats-badge">共 0 个预设</div>
-        </div>
+        <button id="btn-notice-inline" type="button" class="notice-inline-link">公益共享与下架说明 →</button>
       </div>
     </div>
   </section>
 
-  <!-- 公益共享与署名简明声明条 -->
-  <div class="market-notice-bar">
-    <div class="market-notice-inner">
-      <span><i class="fa-solid fa-circle-info" style="color: #38bdf8; margin-right: 5px;"></i>公益社区交流平台 · 预设由社区投稿与公开整理，非商业用途；标注「整理」仅代表搜集归档而非原作者。</span>
-      <button id="btn-notice-inline" type="button" class="notice-inline-link">查看完整声明与下架说明 →</button>
-    </div>
-  </div>
-
-  <!-- 主体卡片展厅 -->
+  <!-- 3. Artwork Gallery Grid -->
   <main>
-    <div class="cards-grid" id="cards-container">
-      <!-- 动态卡片 -->
-    </div>
-    <div class="empty-state" id="empty-state" style="display:none;">
-      <i class="fa-solid fa-box-open"></i>
-      <p>没有找到符合条件的提示词预设</p>
+    <div class="wrap">
+      <div class="cards-grid" id="cards-container"></div>
+      <div class="empty-state" id="empty-state" style="display:none;">
+        <svg class="ico" width="38" height="38"><use href="#i-image"/></svg>
+        <p class="empty-title">没有找到符合条件的提示词预设</p>
+        <p class="empty-sub">换个关键词或切换模型分类试试</p>
+      </div>
     </div>
   </main>
 
-  <!-- 预设详情弹窗 -->
-  <div class="modal-overlay" id="detail-modal">
+  <!-- 4. Preset Detail Modal -->
+  <div class="modal-overlay" id="detail-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <div class="modal-card">
-      <button class="modal-close-btn" id="modal-close-btn">
-        <i class="fa-solid fa-xmark"></i>
+      <button type="button" class="modal-close-btn" id="modal-close-btn" aria-label="关闭详情">
+        <svg class="ico" width="16" height="16"><use href="#i-x"/></svg>
       </button>
 
-      <!-- 左侧预览图 (Dual-View HUD) -->
       <div class="modal-preview-pane">
-        <div id="modal-view-tabs" style="display: none; position: absolute; top: 12px; left: 12px; right: 12px; z-index: 10; background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(8px); padding: 4px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.12); gap: 6px;">
-          <button id="modal-tab-bm" class="btn" style="flex: 1; padding: 5px 8px; font-size: 11px; font-weight: 700; border-radius: 6px; border: none; background: linear-gradient(135deg, #a855f7, #ec4899); color: #fff; display: inline-flex; align-items: center; justify-content: center; gap: 4px; cursor: pointer; transition: all 0.2s;">
-            <i class="fa-solid fa-flask"></i> 官方基准图
-          </button>
-          <button id="modal-tab-ref" class="btn" style="flex: 1; padding: 5px 8px; font-size: 11px; font-weight: 700; border-radius: 6px; border: none; background: transparent; color: #94a3b8; display: inline-flex; align-items: center; justify-content: center; gap: 4px; cursor: pointer; transition: all 0.2s;">
-            <i class="fa-solid fa-image"></i> 自制参考图
-          </button>
+        <div id="modal-view-tabs" class="view-seg">
+          <button type="button" id="modal-tab-bm" class="view-seg-btn is-active">官方基准图</button>
+          <button type="button" id="modal-tab-ref" class="view-seg-btn">自制参考图</button>
         </div>
-        <div id="modal-img-loading" style="display: none; position: absolute; inset: 0; z-index: 5; background: rgba(7, 11, 19, 0.72); backdrop-filter: blur(4px); align-items: center; justify-content: center; flex-direction: column; gap: 6px; color: #38bdf8; font-size: 11px;">
-          <i class="fa-solid fa-spinner fa-spin" style="font-size: 22px;"></i>
-          <span style="font-weight: 600;">正在加载展示图...</span>
+        <div id="modal-img-loading" class="modal-img-loading">
+          <svg class="ico spinning" width="22" height="22"><use href="#i-loader"/></svg>
+          <span>正在加载展示图...</span>
         </div>
-        <img id="modal-img" src="" alt="预览立绘" style="transition: opacity 0.25s ease;">
-        <div id="modal-img-badge" style="display: none; position: absolute; bottom: 12px; left: 12px; z-index: 10; background: linear-gradient(135deg, rgba(168,85,247,0.9), rgba(236,72,153,0.9)); color: #fff; font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 5px; box-shadow: 0 2px 8px rgba(0,0,0,0.5);">
-          <i class="fa-solid fa-flask"></i> 官方基准图
-        </div>
+        <img id="modal-img" src="" alt="预览立绘">
+        <div id="modal-img-badge" class="modal-img-caption">官方基准图</div>
       </div>
 
-      <!-- 右侧信息内容 -->
       <div class="modal-content-pane">
         <div>
-          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-right: 48px;">
-            <h2 id="modal-title" style="font-size: 20px; font-weight: 800; color: #fff; margin: 0; line-height: 1.3;"></h2>
-            <span id="modal-model-badge" style="padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; background: rgba(217, 70, 239, 0.18); color: #f0abfc; border: 1px solid rgba(217, 70, 239, 0.35); flex-shrink: 0;"></span>
+          <div class="detail-title-row">
+            <h2 id="modal-title" class="detail-title"></h2>
+            <span id="modal-model-badge" class="detail-model-text"></span>
           </div>
-          <div style="display: flex; align-items: center; gap: 12px; margin-top: 6px; font-size: 12px; color: var(--text-dim);">
-            <span><i class="fa-solid fa-user"></i> <strong id="modal-author" style="color: #cbd5e1;"></strong></span>
-            <span><i class="fa-regular fa-clock"></i> <span id="modal-date"></span></span>
-            <span><i class="fa-solid fa-heart" style="color: var(--accent-rose);"></i> <span id="modal-likes"></span></span>
-            <span><i class="fa-solid fa-download" style="color: #38bdf8;"></i> <span id="modal-downloads"></span></span>
+          <div class="detail-meta">
+            <span class="detail-meta-item">
+              <svg class="ico" width="14" height="14"><use href="#i-user"/></svg>
+              <strong id="modal-author"></strong>
+            </span>
+            <span id="modal-date"></span>
+            <span class="detail-meta-item">
+              <svg class="ico" width="14" height="14"><use href="#i-heart"/></svg>
+              <span id="modal-likes">0</span>
+            </span>
+            <span class="detail-meta-item">
+              <svg class="ico" width="14" height="14"><use href="#i-download"/></svg>
+              <span id="modal-downloads">0</span>
+            </span>
           </div>
         </div>
 
-        <!-- 标签列表 -->
-        <div id="modal-tags" style="display: flex; gap: 6px; flex-wrap: wrap;"></div>
+        <div id="modal-tags" class="detail-tags"></div>
 
-        <!-- 画师说明 -->
-        <div id="modal-desc-box" style="display: none; background: rgba(15, 23, 42, 0.7); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 10px 12px;">
-          <div style="font-size: 11px; font-weight: 700; color: var(--text-dim); margin-bottom: 4px;"><i class="fa-solid fa-note-sticky"></i> 画师说明 / 备注</div>
-          <div id="modal-desc" style="font-size: 12px; color: #e2e8f0; line-height: 1.55; white-space: pre-wrap; word-break: break-word;"></div>
+        <div id="modal-desc-box" class="detail-desc">
+          <div class="detail-desc-label">画师说明</div>
+          <div id="modal-desc" class="detail-desc-body"></div>
         </div>
 
-        <!-- 正面词 -->
         <div class="prompt-box">
           <div class="prompt-box-header pos">
-            <span><i class="fa-solid fa-wand-magic-sparkles"></i> 正面预设词 (Positive)</span>
-            <button class="copy-sm-btn" id="modal-copy-pos"><i class="fa-regular fa-copy"></i> 复制</button>
+            <span>正面提示词 (Positive)</span>
+            <button type="button" class="copy-sm-btn" id="modal-copy-pos">
+              <svg class="ico" width="13" height="13"><use href="#i-copy"/></svg>
+              <span>复制</span>
+            </button>
           </div>
           <div class="prompt-box-text" id="modal-pos"></div>
         </div>
 
-        <!-- 负面词 -->
         <div class="prompt-box" id="modal-neg-container">
           <div class="prompt-box-header neg">
-            <span><i class="fa-solid fa-shield-halved"></i> 负面预设词 (Negative)</span>
-            <button class="copy-sm-btn" id="modal-copy-neg"><i class="fa-regular fa-copy"></i> 复制</button>
+            <span>负面提示词 (Negative)</span>
+            <button type="button" class="copy-sm-btn" id="modal-copy-neg">
+              <svg class="ico" width="13" height="13"><use href="#i-copy"/></svg>
+              <span>复制</span>
+            </button>
           </div>
           <div class="prompt-box-text" id="modal-neg"></div>
         </div>
 
-        <!-- 推荐参数卡片 -->
         <div>
-          <div style="font-size: 11px; font-weight: 700; color: var(--text-dim); margin-bottom: 6px; text-transform: uppercase;">推荐生图参数</div>
+          <div class="params-section-label">推荐生图参数</div>
           <div class="params-grid">
             <div class="param-box">
               <div class="param-box-label">CFG Scale</div>
@@ -1056,7 +1479,7 @@
             </div>
             <div class="param-box">
               <div class="param-box-label">Sampler</div>
-              <div class="param-box-val" id="modal-p-sampler" style="font-size: 11px;">-</div>
+              <div class="param-box-val" id="modal-p-sampler">-</div>
             </div>
             <div class="param-box">
               <div class="param-box-label">Steps</div>
@@ -1069,26 +1492,29 @@
           </div>
         </div>
 
-        <!-- 底部主操作条 -->
-        <div style="display: flex; gap: 8px; margin-top: auto; padding-top: 10px; flex-wrap: wrap;">
-          <button id="modal-btn-like" class="btn btn-primary" style="flex: 1; justify-content: center;">
-            <i class="fa-solid fa-heart"></i>
+        <div class="modal-footer-actions">
+          <button type="button" id="modal-btn-draw2" class="btn btn-accent btn-grow">
+            <svg class="ico" width="15" height="15"><use href="#i-copy"/></svg>
+            <span>复制并去画板试画 ↗</span>
+          </button>
+          <button type="button" id="modal-btn-download" class="btn">
+            <svg class="ico" width="15" height="15"><use href="#i-download"/></svg>
+            <span>导出酒馆预设</span>
+          </button>
+          <button type="button" id="modal-btn-like" class="btn">
+            <svg class="ico" width="15" height="15"><use href="#i-heart"/></svg>
             <span>点赞 (0)</span>
           </button>
-          <button id="modal-btn-download" class="btn btn-gold" style="flex: 1; justify-content: center;">
-            <i class="fa-solid fa-file-arrow-down"></i>
-            <span>导出酒馆预设 (.json)</span>
+          <button type="button" id="modal-btn-share" class="btn">
+            <svg class="ico" width="15" height="15"><use href="#i-share"/></svg>
+            <span>分享</span>
           </button>
-          <button id="modal-btn-share" class="btn" style="background: rgba(16, 185, 129, 0.16); border-color: rgba(16, 185, 129, 0.4); color: #34d399; justify-content: center;">
-            <i class="fa-solid fa-share-nodes"></i>
-            <span>分享链接</span>
-          </button>
-          <button id="modal-btn-edit" class="btn" style="display: none; background: rgba(56, 189, 248, 0.2); border-color: rgba(56, 189, 248, 0.4); color: #38bdf8;">
-            <i class="fa-solid fa-pen-to-square"></i>
+          <button type="button" id="modal-btn-edit" class="btn" style="display: none;">
+            <svg class="ico" width="15" height="15"><use href="#i-edit"/></svg>
             <span>编辑</span>
           </button>
-          <button id="modal-btn-del" class="btn" style="display: none; background: rgba(244, 63, 94, 0.2); border-color: rgba(244, 63, 94, 0.4); color: #f43f5e;">
-            <i class="fa-solid fa-trash"></i>
+          <button type="button" id="modal-btn-del" class="btn btn-ghost-danger" style="display: none;">
+            <svg class="ico" width="15" height="15"><use href="#i-trash"/></svg>
             <span>下架</span>
           </button>
         </div>
@@ -1096,99 +1522,89 @@
     </div>
   </div>
 
-  <!-- 创作者个人码配置弹窗 -->
-  <div class="modal-overlay" id="creator-modal">
-    <div class="modal-card" style="max-width: 480px; flex-direction: column; padding: 24px;">
-      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
-        <h3 style="font-size: 18px; font-weight: 800; color: #fbbf24; display: flex; align-items: center; gap: 8px;">
-          <i class="fa-solid fa-crown"></i> 创作者中心
-        </h3>
-        <button class="modal-close-btn" id="creator-close-btn" style="position: static;">
-          <i class="fa-solid fa-xmark"></i>
+  <!-- 5. Creator Center Modal -->
+  <div class="modal-overlay" id="creator-modal" role="dialog" aria-modal="true">
+    <div class="modal-card modal-card-narrow">
+      <div class="modal-head">
+        <h3>创作者中心</h3>
+        <button type="button" class="modal-close-btn is-static" id="creator-close-btn" aria-label="关闭">
+          <svg class="ico" width="16" height="16"><use href="#i-x"/></svg>
         </button>
       </div>
-      <p style="font-size: 12px; color: var(--text-muted); line-height: 1.6; margin-bottom: 16px;">
-        创作者个人身份码（Creator Key）是你在工坊认领和管理自己作品的唯一凭据。绑定后可查看「我的上传」、在线编辑标签与标题或下架预设。
+      <p style="font-size: var(--t-sm); color: var(--ink-muted); line-height: 1.65; margin-bottom: 18px;">
+        创作者身份码（Creator Key）是你在工坊管理自己作品的唯一凭据。绑定后可在「我的上传」中编辑标题、标签、参考图或下架预设。
       </p>
 
-      <div style="margin-bottom: 16px;">
-        <label style="display: block; font-size: 11px; font-weight: 700; color: var(--text-dim); margin-bottom: 6px;">我的专属身份码</label>
-        <input type="text" id="creator-input" placeholder="例如: RBQ-U-xxxxxxxxxxxxxxxx" style="width: 100%; height: 38px; background: rgba(15, 23, 42, 0.8); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 0 12px; color: #fff; font-family: monospace; font-size: 13px; outline: none;">
+      <div style="margin-bottom: 18px;">
+        <label class="field-label" for="creator-input">我的专属身份码</label>
+        <input type="text" id="creator-input" class="field-input field-mono" placeholder="例如: RBQ-U-xxxxxxxxxxxxxxxx">
       </div>
 
       <div style="display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap;">
-        <button id="creator-rotate-btn" class="btn" style="font-size: 12px; background: rgba(245, 158, 11, 0.16); border-color: rgba(245, 158, 11, 0.4); color: #fcd34d;" title="将当前旧码名下的所有作品迁移到新生成的 16 位安全身份码">
-          <i class="fa-solid fa-key"></i> 一键换码迁移
-        </button>
-        <button id="creator-gen-btn" class="btn" style="font-size: 12px;">
-          <i class="fa-solid fa-wand-magic"></i> 随机生成新码
-        </button>
-        <button id="creator-save-btn" class="btn btn-primary" style="font-size: 12px;">
-          <i class="fa-solid fa-check"></i> 保存并生效
-        </button>
+        <button type="button" id="creator-rotate-btn" class="btn" title="将当前旧码名下的所有作品迁移到新生成的 16 位安全身份码">换码迁移</button>
+        <button type="button" id="creator-gen-btn" class="btn">随机新码</button>
+        <button type="button" id="creator-save-btn" class="btn btn-primary">保存并生效</button>
       </div>
     </div>
   </div>
 
-  <!-- 编辑预设弹窗 -->
-  <div class="modal-overlay" id="edit-modal">
-    <div class="modal-card" style="max-width: 540px; flex-direction: column; padding: 24px; max-height: 90vh; overflow-y: auto;">
-      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
-        <h3 style="font-size: 18px; font-weight: 800; color: #38bdf8; display: flex; align-items: center; gap: 8px;">
-          <i class="fa-solid fa-pen-to-square"></i> 编辑预设信息
-        </h3>
-        <button class="modal-close-btn" id="edit-close-btn" style="position: static;">
-          <i class="fa-solid fa-xmark"></i>
+  <!-- 6. Edit Preset Modal -->
+  <div class="modal-overlay" id="edit-modal" role="dialog" aria-modal="true">
+    <div class="modal-card modal-card-form">
+      <div class="modal-head">
+        <h3>编辑预设信息</h3>
+        <button type="button" class="modal-close-btn is-static" id="edit-close-btn" aria-label="关闭">
+          <svg class="ico" width="16" height="16"><use href="#i-x"/></svg>
         </button>
       </div>
 
-      <div style="display: flex; flex-direction: column; gap: 12px;">
+      <div class="form-stack">
         <div>
-          <label style="display: block; font-size: 11px; font-weight: 700; color: var(--text-dim); margin-bottom: 4px;">预设标题</label>
-          <input type="text" id="edit-title" style="width: 100%; height: 36px; background: #1e293b; border: 1px solid var(--border-subtle); border-radius: 6px; padding: 0 10px; color: #fff; font-size: 13px;">
+          <label class="field-label" for="edit-title">预设标题</label>
+          <input type="text" id="edit-title" class="field-input">
         </div>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div class="form-grid-2">
           <div>
-            <label style="display: block; font-size: 11px; font-weight: 700; color: var(--text-dim); margin-bottom: 4px;">作者署名</label>
-            <input type="text" id="edit-author" placeholder="匿名" style="width: 100%; height: 36px; background: #1e293b; border: 1px solid var(--border-subtle); border-radius: 6px; padding: 0 10px; color: #fff; font-size: 13px;">
+            <label class="field-label" for="edit-author">作者署名</label>
+            <input type="text" id="edit-author" class="field-input" placeholder="匿名">
           </div>
           <div>
-            <label style="display: block; font-size: 11px; font-weight: 700; color: var(--text-dim); margin-bottom: 4px;">适用模型</label>
-            <select id="edit-model" style="width: 100%; height: 36px; background: #1e293b; border: 1px solid var(--border-subtle); border-radius: 6px; padding: 0 10px; color: #fff; font-size: 13px;">
-              <option value="v5">✨ NAI V5</option>
-              <option value="v4.5">🎨 NAI V4/4.5</option>
-              <option value="general">🌐 通用</option>
-              <option value="sdxl">🖼️ SDXL</option>
-              <option value="v3">📦 NAI V3</option>
+            <label class="field-label" for="edit-model">适用模型</label>
+            <select id="edit-model" class="field-select">
+              <option value="v5">NAI V5</option>
+              <option value="v4.5">NAI V4/4.5</option>
+              <option value="general">通用</option>
+              <option value="sdxl">SDXL</option>
+              <option value="v3">NAI V3</option>
             </select>
           </div>
         </div>
         <div>
-          <label style="display: block; font-size: 11px; font-weight: 700; color: var(--text-dim); margin-bottom: 4px;">分类标签 (逗号分隔)</label>
-          <input type="text" id="edit-tags" placeholder="例如: Q版, 厚涂, 水彩" style="width: 100%; height: 36px; background: #1e293b; border: 1px solid var(--border-subtle); border-radius: 6px; padding: 0 10px; color: #fff; font-size: 13px;">
+          <label class="field-label" for="edit-tags">分类标签（逗号分隔）</label>
+          <input type="text" id="edit-tags" class="field-input" placeholder="例如: Q版, 厚涂, 水彩">
         </div>
         <div>
-          <label style="display: block; font-size: 11px; font-weight: 700; color: var(--text-dim); margin-bottom: 4px;">画师说明 / 备注 (可选)</label>
-          <textarea id="edit-desc" rows="2" maxlength="200" placeholder="简介画风特点或使用建议..." style="width: 100%; background: #1e293b; border: 1px solid var(--border-subtle); border-radius: 6px; padding: 8px 10px; color: #fff; font-size: 12px; resize: vertical;"></textarea>
+          <label class="field-label" for="edit-desc">画师说明（可选）</label>
+          <textarea id="edit-desc" class="field-textarea" rows="2" maxlength="200" placeholder="简介画风特点或使用建议..."></textarea>
         </div>
         <div>
-          <label style="display: block; font-size: 11px; font-weight: 700; color: var(--text-dim); margin-bottom: 4px;">正面提示词 (Positive)</label>
-          <textarea id="edit-pos" rows="4" style="width: 100%; background: #1e293b; border: 1px solid var(--border-subtle); border-radius: 6px; padding: 8px 10px; color: #fff; font-size: 12px; font-family: monospace; resize: vertical;"></textarea>
+          <label class="field-label" for="edit-pos">正面提示词 (Positive)</label>
+          <textarea id="edit-pos" class="field-textarea field-mono" rows="4"></textarea>
         </div>
         <div>
-          <label style="display: block; font-size: 11px; font-weight: 700; color: var(--text-dim); margin-bottom: 4px;">负面提示词 (Negative)</label>
-          <textarea id="edit-neg" rows="3" style="width: 100%; background: #1e293b; border: 1px solid var(--border-subtle); border-radius: 6px; padding: 8px 10px; color: #fff; font-size: 12px; font-family: monospace; resize: vertical;"></textarea>
+          <label class="field-label" for="edit-neg">负面提示词 (Negative)</label>
+          <textarea id="edit-neg" class="field-textarea field-mono" rows="3"></textarea>
         </div>
         <div>
-          <label style="display: block; font-size: 11px; font-weight: 700; color: var(--text-dim); margin-bottom: 6px;">推荐 NAI 生图参数</label>
-          <div class="edit-params-grid">
+          <div class="field-label">推荐 NAI 生图参数</div>
+          <div class="form-grid-2">
             <div>
-              <label style="display: block; font-size: 10px; color: var(--text-muted); margin-bottom: 3px;">CFG Scale</label>
-              <input type="number" step="0.1" id="edit-p-scale" placeholder="如: 6.0" style="width: 100%; height: 34px; background: #1e293b; border: 1px solid var(--border-subtle); border-radius: 6px; padding: 0 10px; color: #fff; font-size: 12px;">
+              <label class="field-label" for="edit-p-scale" style="font-weight:500; color:var(--ink-muted);">CFG Scale</label>
+              <input type="number" step="0.1" id="edit-p-scale" class="field-input" placeholder="如: 6.0">
             </div>
             <div>
-              <label style="display: block; font-size: 10px; color: var(--text-muted); margin-bottom: 3px;">Sampler</label>
-              <select id="edit-p-sampler" style="width: 100%; height: 34px; background: #1e293b; border: 1px solid var(--border-subtle); border-radius: 6px; padding: 0 8px; color: #fff; font-size: 12px;">
+              <label class="field-label" for="edit-p-sampler" style="font-weight:500; color:var(--ink-muted);">Sampler</label>
+              <select id="edit-p-sampler" class="field-select">
                 <option value="">(未指定)</option>
                 <option value="k_euler_ancestral">Euler Ancestral</option>
                 <option value="k_euler">Euler</option>
@@ -1199,33 +1615,27 @@
               </select>
             </div>
             <div>
-              <label style="display: block; font-size: 10px; color: var(--text-muted); margin-bottom: 3px;">Steps</label>
-              <input type="number" min="1" max="50" id="edit-p-steps" placeholder="如: 28" style="width: 100%; height: 34px; background: #1e293b; border: 1px solid var(--border-subtle); border-radius: 6px; padding: 0 10px; color: #fff; font-size: 12px;">
+              <label class="field-label" for="edit-p-steps" style="font-weight:500; color:var(--ink-muted);">Steps</label>
+              <input type="number" min="1" max="50" id="edit-p-steps" class="field-input" placeholder="如: 28">
             </div>
             <div>
-              <label style="display: block; font-size: 10px; color: var(--text-muted); margin-bottom: 3px;">CFG Rescale</label>
-              <input type="number" step="0.05" id="edit-p-rescale" placeholder="如: 0.35" style="width: 100%; height: 34px; background: #1e293b; border: 1px solid var(--border-subtle); border-radius: 6px; padding: 0 10px; color: #fff; font-size: 12px;">
+              <label class="field-label" for="edit-p-rescale" style="font-weight:500; color:var(--ink-muted);">CFG Rescale</label>
+              <input type="number" step="0.05" id="edit-p-rescale" class="field-input" placeholder="如: 0.35">
             </div>
           </div>
         </div>
         <div>
-          <label style="display: block; font-size: 11px; font-weight: 700; color: #7dd3fc; margin-bottom: 4px;">
-            <i class="fa-solid fa-image"></i> 自制效果参考图 (可选伴生图)
-          </label>
-          <div style="display: flex; align-items: center; gap: 12px; background: rgba(0,0,0,0.25); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 8px; padding: 10px;">
-            <div id="edit-ref-thumb" style="width: 60px; aspect-ratio: 3/4; border-radius: 6px; overflow: hidden; background: #070b13; border: 1px solid rgba(56, 189, 248, 0.5); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-              <img id="edit-ref-img" src="" style="width: 100%; height: 100%; object-fit: cover; display: none;">
-              <i id="edit-ref-placeholder" class="fa-solid fa-image" style="color: #64748b; font-size: 20px;"></i>
+          <div class="field-label">自制效果参考图（可选伴生图）</div>
+          <div class="edit-ref-box">
+            <div id="edit-ref-thumb" class="edit-ref-thumb">
+              <img id="edit-ref-img" src="" alt="">
+              <svg id="edit-ref-placeholder" class="ico" width="22" height="22"><use href="#i-image"/></svg>
             </div>
-            <div style="flex: 1; display: flex; flex-direction: column; gap: 6px;">
-              <div id="edit-ref-status" style="font-size: 11px; color: #94a3b8;">暂未设置参考图</div>
-              <div style="display: flex; gap: 6px;">
-                <button type="button" id="edit-ref-pick-btn" class="btn" style="padding: 4px 10px; font-size: 11px; background: rgba(56, 189, 248, 0.2); border-color: rgba(56, 189, 248, 0.4); color: #7dd3fc;">
-                  <i class="fa-solid fa-folder-open"></i> 选择图片
-                </button>
-                <button type="button" id="edit-ref-clear-btn" class="btn" style="padding: 4px 10px; font-size: 11px; background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.35); color: #fca5a5; display: none;">
-                  <i class="fa-solid fa-trash-can"></i> 移除
-                </button>
+            <div style="flex: 1; display: flex; flex-direction: column; gap: 8px;">
+              <div id="edit-ref-status" style="font-size: var(--t-sm); color: var(--ink-muted);">暂未设置参考图</div>
+              <div style="display: flex; gap: 8px;">
+                <button type="button" id="edit-ref-pick-btn" class="btn">选择图片</button>
+                <button type="button" id="edit-ref-clear-btn" class="btn btn-ghost-danger" style="display: none;">移除</button>
                 <input id="edit-ref-file-input" type="file" accept="image/*" style="display: none;">
               </div>
             </div>
@@ -1233,86 +1643,87 @@
         </div>
       </div>
 
-      <div style="display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px;">
-        <button id="edit-save-btn" class="btn btn-primary">
-          <i class="fa-solid fa-cloud-arrow-up"></i> 保存更新
-        </button>
+      <div style="display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px;">
+        <button type="button" id="edit-save-btn" class="btn btn-primary">保存更新</button>
       </div>
     </div>
   </div>
 
-  <!-- 社区共享与免责声明弹窗 -->
-  <div class="modal-overlay" id="notice-modal">
-    <div class="modal-card" style="max-width: 580px; flex-direction: column; padding: 24px; max-height: 90dvh; overflow-y: auto;">
-      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px;">
-        <h3 style="font-size: 18px; font-weight: 800; color: #38bdf8; display: flex; align-items: center; gap: 8px;">
-          <i class="fa-solid fa-scale-balanced"></i> 社区共享、署名与下架声明
-        </h3>
-        <button class="modal-close-btn" id="notice-close-btn" style="position: static;" aria-label="关闭声明">
-          <i class="fa-solid fa-xmark"></i>
+  <!-- 7. Community & Takedown Notice Modal -->
+  <div class="modal-overlay" id="notice-modal" role="dialog" aria-modal="true">
+    <div class="modal-card modal-card-form">
+      <div class="modal-head">
+        <h3>社区共享、署名与下架声明</h3>
+        <button type="button" class="modal-close-btn is-static" id="notice-close-btn" aria-label="关闭声明">
+          <svg class="ico" width="16" height="16"><use href="#i-x"/></svg>
         </button>
       </div>
 
-      <div style="display: flex; flex-direction: column; gap: 10px;">
+      <div class="notice-list">
         <div class="notice-section">
-          <h4><i class="fa-solid fa-heart" style="color: #f43f5e;"></i> 1. 公益分享 · 非商业性质</h4>
-          <div>本工坊为 SillyTavern &amp; RBQ 生图社区公益交流平台，站内所有画师串、参数预设与基准预览图均免费开放浏览、参考与导入使用，不用于商业售卖，亦不对社区投稿内容主张版权。</div>
+          <h4>公益分享 · 非商业性质</h4>
+          <div>本工坊为 SillyTavern 与 RBQ 生图社区公益交流平台，站内所有画师串、参数预设与基准预览图均免费开放浏览、参考与导入使用，不用于商业售卖，亦不对社区投稿内容主张版权。</div>
         </div>
         <div class="notice-section">
-          <h4><i class="fa-solid fa-tags" style="color: #fbbf24;"></i> 2. 来源与署名说明</h4>
+          <h4>来源与署名说明</h4>
           <div>预设来源于社区用户自主投稿及公开渠道整理归档；署名含「整理」者仅代表搜集归档与基准封面制作，并非原始调串作者或画师本人。保留原有命名与作者代号旨在尊重来源，不代表原作者背书。</div>
         </div>
         <div class="notice-section">
-          <h4><i class="fa-solid fa-shield-halved" style="color: #34d399;"></i> 3. 原作者权益与快速下架通道</h4>
-          <div>• <strong>自助管理</strong>：创作者可凭个人码在「创作者中心 → 我的上传」随时在线编辑或永久下架自己的作品。<br>• <strong>侵权 / 异议处理</strong>：如您是某预设的原始作者或整理者，不希望作品在本站展示或需更正署名，请通过 <a href="https://github.com/TTWParty/RBQ-Draw-Plugins/issues" target="_blank">GitHub Issues</a> 提交对应预设标题 / ID，管理员核实后将第一时间下架或修正。</div>
+          <h4>原作者权益与快速下架通道</h4>
+          <div>创作者可凭个人身份码在「创作者中心 → 我的上传」随时在线编辑或永久下架作品。如您是某预设的原始作者或整理者，不希望作品在本站展示或需更正署名，请通过 <a href="https://github.com/TTWParty/RBQ-Draw-Plugins/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a> 提交对应预设标题或 ID，核实后第一时间处理。</div>
         </div>
         <div class="notice-section">
-          <h4><i class="fa-solid fa-triangle-exclamation" style="color: #38bdf8;"></i> 4. AI 生成内容与使用责任</h4>
+          <h4>AI 生成内容与使用责任</h4>
           <div>本站预览封面均由 AI 模型依据公开提示词渲染生成，仅作风格与参数效果研究参考；使用与二次分发请遵守所在地法律法规及对应生图模型条款，切勿用于侵权、违法或商业倒卖用途。</div>
         </div>
       </div>
 
-      <div style="display: flex; justify-content: flex-end; margin-top: 16px;">
-        <button id="notice-ok-btn" class="btn btn-primary">我知道了</button>
+      <div style="display: flex; justify-content: flex-end; margin-top: 20px;">
+        <button type="button" id="notice-ok-btn" class="btn btn-primary">我知道了</button>
       </div>
     </div>
   </div>
 
-  <!-- 大图查看灯箱 -->
+  <!-- Lightbox -->
   <div id="img-lightbox">
-    <button class="modal-close-btn" id="lightbox-close-btn" aria-label="关闭大图">
-      <i class="fa-solid fa-xmark"></i>
+    <button type="button" class="modal-close-btn" id="lightbox-close-btn" aria-label="关闭大图">
+      <svg class="ico" width="18" height="18"><use href="#i-x"/></svg>
     </button>
     <img id="lightbox-img" src="" alt="放大预览">
   </div>
 
-  <!-- Toast 容器 -->
-  <div id="toast-container"></div>
+  <!-- Toast Container -->
+  <div id="toast-container" aria-live="polite"></div>
 
-  <!-- 页脚 -->
+  <!-- Footer -->
   <footer>
-    <div style="max-width: 1440px; margin: 0 auto; display: flex; flex-direction: column; gap: 6px;">
-      <div>RBQ Prompt Market · 社区画师串与提示词预设共享中心 · 公益非商</div>
-      <div>
-        Designed for <a href="https://github.com/SillyTavern/SillyTavern" target="_blank">SillyTavern</a> &amp; <a href="https://github.com/TTWParty/SillyTavern-RBQ-Draw" target="_blank">RBQ 生图扩展生态</a>
-        · <button type="button" id="footer-notice-link" class="notice-inline-link">免责与版权/下架声明</button>
+    <div class="wrap footer-inner">
+      <span>RBQ 提示词工坊 · 社区画师串与提示词预设公益展厅</span>
+      <div class="footer-links">
+        <a href="https://rbq.my" target="_blank" rel="noopener noreferrer">RBQ 官网</a>
+        <a href="https://gnai.rbq.my/static/draw2/index.html" target="_blank" rel="noopener noreferrer">在线画板</a>
+        <a href="https://github.com/TTWParty/SillyTavern-RBQ-Draw" target="_blank" rel="noopener noreferrer">SillyTavern 扩展</a>
+        <button type="button" id="footer-notice-link">免责与下架声明</button>
       </div>
     </div>
   </footer>
 
-  <!-- 核心逻辑脚本 -->
+  <!-- Core Application Logic (100% API & Deep-Link Compatible) -->
   <script>
     (function () {
       let allPresets = [];
       let currentFilterModel = 'all';
       let currentFilterTag = 'all';
       let currentSearchQuery = '';
-      let currentSort = 'newest';
+      let currentSort = 'popular';
       let activePreset = null;
-      // 我的作品 ID 集合：由 /api/my-presets 凭个人码查询（公开列表不再包含 creatorKey）
       let myPresetIds = new Set();
       let initialDeepLinkHandled = false;
       const DEFAULT_PAGE_TITLE = 'RBQ 提示词工坊 | Prompt Market';
+
+      function svgIcon(id, size = 14, extraClass = '') {
+        return `<svg class="ico ${extraClass}" width="${size}" height="${size}" aria-hidden="true"><use href="#${id}"/></svg>`;
+      }
 
       function getShareUrl(p) {
         if (!p || !p.id) return '';
@@ -1354,7 +1765,7 @@
 
       function sharePreset(p) {
         if (!p || !p.id) return;
-        copyText(getShareUrl(p), `已复制「${p.title}」分享链接！`);
+        copyText(getShareUrl(p), `已复制「${p.title}」分享链接`);
       }
 
       const CREATOR_KEY_STORAGE = 'rbq_creator_key';
@@ -1382,9 +1793,8 @@
       }
 
       function getLikedIds() {
-        try {
-          return JSON.parse(localStorage.getItem(LIKED_STORAGE) || '[]');
-        } catch { return []; }
+        try { return JSON.parse(localStorage.getItem(LIKED_STORAGE) || '[]'); }
+        catch { return []; }
       }
 
       function addLikedId(id) {
@@ -1396,8 +1806,7 @@
       }
 
       function removeLikedId(id) {
-        let list = getLikedIds();
-        list = list.filter(x => x !== id);
+        const list = getLikedIds().filter(x => x !== id);
         localStorage.setItem(LIKED_STORAGE, JSON.stringify(list));
       }
 
@@ -1405,13 +1814,13 @@
         const container = document.getElementById('toast-container');
         const el = document.createElement('div');
         el.className = `toast-msg ${type}`;
-        const icon = type === 'success' ? 'circle-check' : (type === 'error' ? 'circle-exclamation' : 'circle-info');
-        el.innerHTML = `<i class="fa-solid fa-${icon}"></i> <span>${escapeHtml(message)}</span>`;
+        const iconId = type === 'success' ? 'i-check' : (type === 'error' ? 'i-alert' : 'i-info');
+        el.innerHTML = `${svgIcon(iconId, 15)} <span>${escapeHtml(message)}</span>`;
         container.appendChild(el);
         setTimeout(() => {
           el.style.opacity = '0';
-          el.style.transform = 'translateY(-10px)';
-          setTimeout(() => el.remove(), 250);
+          el.style.transform = 'translateY(-8px)';
+          setTimeout(() => el.remove(), 220);
         }, 2600);
       }
 
@@ -1422,7 +1831,6 @@
         }[m]));
       }
 
-      // 图片地址白名单：http(s)、data:image/*;base64、本站 /previews/ 路径；其余 (javascript:, data:text/html …) 一律丢弃
       function safeImageUrl(url, fallback = '') {
         if (typeof url !== 'string') return fallback;
         const u = url.trim();
@@ -1438,7 +1846,7 @@
         return Number.isFinite(n) && n > 0 ? n : 0;
       }
 
-      async function copyText(text, successMsg = '已复制到剪贴板！') {
+      async function copyText(text, successMsg = '已复制到剪贴板') {
         if (!text) return toast('复制内容为空', 'error');
         try {
           await navigator.clipboard.writeText(text);
@@ -1456,15 +1864,17 @@
 
       function updateCreatorButtonState() {
         const key = getCreatorKey();
+        const btn = document.getElementById('btn-creator-center');
         const btnText = document.getElementById('creator-btn-text');
         if (key) {
-          btnText.textContent = key.slice(0, 10) + '...';
+          btnText.textContent = key.slice(0, 10) + '…';
+          btn?.classList.add('is-bound');
         } else {
           btnText.textContent = '创作者中心';
+          btn?.classList.remove('is-bound');
         }
       }
 
-      // 获取数据
       async function refreshMyPresetIds() {
         const key = getCreatorKey();
         if (!key) { myPresetIds = new Set(); return; }
@@ -1533,12 +1943,10 @@
         return true;
       }
 
-      // 提取全部可用标签生成过滤胶囊（联动当前选中的模型分类）
       function renderTagPills() {
         const container = document.getElementById('tag-pills-container');
         const tagMap = new Map();
         const likedIds = getLikedIds();
-
         const modelFiltered = allPresets.filter(p => matchesModelFilter(p, likedIds));
 
         modelFiltered.forEach(p => {
@@ -1556,12 +1964,11 @@
           currentFilterTag = 'all';
         }
 
-        // 按频次排序
         const sortedTags = Array.from(tagMap.entries()).sort((a, b) => b[1] - a[1]).slice(0, 15);
-        let html = `<span class="tag-pill ${currentFilterTag === 'all' ? 'active' : ''}" data-tag="all">全部标签</span>`;
+        let html = `<button type="button" class="tag-pill ${currentFilterTag === 'all' ? 'active' : ''}" data-tag="all">全部标签</button>`;
         sortedTags.forEach(([tag, count]) => {
           const isActive = currentFilterTag === tag ? 'active' : '';
-          html += `<span class="tag-pill ${isActive}" data-tag="${escapeHtml(tag)}">${escapeHtml(tag)} <small style="opacity:0.6;">(${count})</small></span>`;
+          html += `<button type="button" class="tag-pill ${isActive}" data-tag="${escapeHtml(tag)}">${escapeHtml(tag)}<span class="tag-count">${count}</span></button>`;
         });
         container.innerHTML = html;
 
@@ -1575,22 +1982,26 @@
         });
       }
 
-      // 渲染卡片网格
+      function formatModelLabel(raw) {
+        const s = String(raw || 'v5').trim();
+        const low = s.toLowerCase();
+        if (low === 'general') return '通用';
+        if (low === 'v5') return 'V5';
+        if (low === 'v4.5' || low === 'v4_5' || low === 'v4-5') return 'V4.5';
+        if (low === 'v4') return 'V4';
+        return s.toUpperCase();
+      }
+
       function renderCards() {
         const container = document.getElementById('cards-container');
         const emptyState = document.getElementById('empty-state');
         const likedIds = getLikedIds();
 
-        // 过滤
         let filtered = allPresets.filter(p => {
           if (!matchesModelFilter(p, likedIds)) return false;
-
-          // 标签维度
           if (currentFilterTag !== 'all') {
             if (!Array.isArray(p.tags) || !p.tags.includes(currentFilterTag)) return false;
           }
-
-          // 搜索关键词
           if (currentSearchQuery) {
             const q = currentSearchQuery.toLowerCase();
             const title = String(p.title || '').toLowerCase();
@@ -1601,38 +2012,43 @@
               return false;
             }
           }
-
           return true;
         });
 
-        // 排序
         filtered.sort((a, b) => {
+          if (currentSort === 'popular') {
+            const scoreA = (a.likes || 0) * 20 + (a.downloads || 0);
+            const scoreB = (b.likes || 0) * 20 + (b.downloads || 0);
+            if (scoreB !== scoreA) return scoreB - scoreA;
+            return parseDateMs(b.createdAt) - parseDateMs(a.createdAt);
+          }
           if (currentSort === 'likes') return (b.likes || 0) - (a.likes || 0);
           if (currentSort === 'downloads') return (b.downloads || 0) - (a.downloads || 0);
           return parseDateMs(b.createdAt) - parseDateMs(a.createdAt);
         });
 
-        document.getElementById('stats-badge').textContent = `共 ${filtered.length} 个预设`;
+        document.getElementById('stats-badge').textContent = `同基准人物 · ${filtered.length} 种画风对照`;
 
         if (filtered.length === 0) {
           container.innerHTML = '';
           emptyState.style.display = 'block';
           if (currentFilterModel === 'liked') {
             emptyState.innerHTML = `
-              <i class="fa-solid fa-heart" style="color: #f43f5e; font-size: 36px; margin-bottom: 12px;"></i>
-              <p style="font-size: 15px; font-weight: 600; color: #f1f5f9; margin-bottom: 6px;">暂无已点赞预设</p>
-              <p style="font-size: 12px; color: #64748b;">去展厅点击卡片右下角 ❤️ 即可收藏喜欢的预设作品！</p>
+              ${svgIcon('i-heart', 36)}
+              <p class="empty-title">暂无已点赞预设</p>
+              <p class="empty-sub">在展厅点击卡片快捷心形按钮即可收藏喜欢的预设</p>
             `;
           } else if (currentFilterModel === 'mine') {
             emptyState.innerHTML = `
-              <i class="fa-solid fa-crown" style="color: #f59e0b; font-size: 36px; margin-bottom: 12px;"></i>
-              <p style="font-size: 15px; font-weight: 600; color: #f1f5f9; margin-bottom: 6px;">暂未找到你发布的作品</p>
-              <p style="font-size: 12px; color: #64748b;">点击上方「👑 创作者中心」绑定个人码即可管理属于你的作品！</p>
+              ${svgIcon('i-key', 36)}
+              <p class="empty-title">暂未找到你发布的作品</p>
+              <p class="empty-sub">点击右上角「创作者中心」绑定个人身份码即可管理作品</p>
             `;
           } else {
             emptyState.innerHTML = `
-              <i class="fa-solid fa-box-open" style="font-size: 36px; margin-bottom: 12px;"></i>
-              <p style="font-size: 14px; color: #94a3b8;">没有找到符合条件的提示词预设</p>
+              ${svgIcon('i-image', 36)}
+              <p class="empty-title">没有找到符合条件的提示词预设</p>
+              <p class="empty-sub">尝试清空搜索关键词或切换其他模型标签</p>
             `;
           }
           return;
@@ -1644,84 +2060,83 @@
         filtered.forEach(p => {
           const isMine = isMyPreset(p);
           const isLiked = likedIds.includes(p.id);
-          const rawModel = String(p.model || 'v5').toLowerCase();
-          const modelType = rawModel.replace(/[^a-z0-9_-]/g, '-');
+          const modelLabel = formatModelLabel(p.model);
+          const isV5 = modelLabel === 'V5';
+          const hasRef = Boolean(safeImageUrl(p.referenceUrl));
           const previewImg = safeImageUrl(p.previewUrl, '/previews/kami-greenhouse-girl.webp');
 
           html += `
-            <div class="preset-card" data-id="${escapeHtml(p.id)}">
+            <article class="preset-card" data-id="${escapeHtml(p.id)}">
               <div class="card-media">
                 <img src="${escapeHtml(previewImg)}" loading="lazy" alt="${escapeHtml(p.title)}">
-                <div class="media-badge-top-left ${modelType}">${escapeHtml(p.model || 'V5')}</div>
-                ${isMine ? '<div class="media-badge-top-right"><i class="fa-solid fa-crown"></i> 我的</div>' : ''}
-                ${safeImageUrl(p.referenceUrl) ? '<div class="media-badge-bottom-left" style="position: absolute; bottom: 8px; left: 8px; background: rgba(56, 189, 248, 0.85); backdrop-filter: blur(4px); color: #fff; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; display: inline-flex; align-items: center; gap: 3px; z-index: 2; box-shadow: 0 2px 6px rgba(0,0,0,0.4);"><i class="fa-solid fa-image"></i> 附参考图</div>' : ''}
-                
                 <div class="card-hover-actions" onclick="event.stopPropagation()">
-                  <button class="action-icon-btn share-quick" title="复制分享链接" data-id="${escapeHtml(p.id)}">
-                    <i class="fa-solid fa-share-nodes"></i>
+                  <button type="button" class="card-copy-pill copy-pos-quick" title="复制正面画师串" aria-label="复制正面画师串" data-id="${escapeHtml(p.id)}">
+                    ${svgIcon('i-copy', 13)}
+                    <span>复制画师串</span>
                   </button>
-                  <button class="action-icon-btn copy-pos-quick" title="复制正面提示词" data-id="${escapeHtml(p.id)}">
-                    <i class="fa-regular fa-copy"></i>
-                  </button>
-                  <button class="action-icon-btn copy-neg-quick" title="复制负面提示词" data-id="${escapeHtml(p.id)}">
-                    <i class="fa-solid fa-shield-halved"></i>
-                  </button>
-                  <button class="action-icon-btn like-quick ${isLiked ? 'liked' : ''}" title="点赞" data-id="${escapeHtml(p.id)}">
-                    <i class="fa-solid fa-heart" style="${isLiked ? 'color:#f43f5e;' : ''}"></i>
-                  </button>
+                  <div class="card-mini-icons">
+                    <button type="button" class="action-icon-btn copy-neg-quick" title="复制负面提示词" aria-label="复制负面提示词" data-id="${escapeHtml(p.id)}">
+                      ${svgIcon('i-shield', 14)}
+                    </button>
+                    <button type="button" class="action-icon-btn share-quick" title="复制分享链接" aria-label="复制分享链接" data-id="${escapeHtml(p.id)}">
+                      ${svgIcon('i-share', 14)}
+                    </button>
+                    <button type="button" class="action-icon-btn like-quick ${isLiked ? 'liked' : ''}" title="点赞收藏" aria-label="点赞收藏" data-id="${escapeHtml(p.id)}">
+                      ${svgIcon('i-heart', 14, isLiked ? 'ico-fill' : '')}
+                    </button>
+                  </div>
                 </div>
               </div>
               <div class="card-info">
-                <div class="card-title" title="${escapeHtml(p.title)}">${escapeHtml(p.title)}</div>
+                <div class="card-title-row">
+                  <div class="card-title" title="${escapeHtml(p.title)}">${escapeHtml(p.title)}</div>
+                  <span class="card-model-label ${isV5 ? 'is-v5' : ''}">${escapeHtml(modelLabel)}</span>
+                </div>
                 <div class="card-meta-row">
                   <div class="card-author" title="${escapeHtml(p.author || '匿名')}">
-                    <i class="fa-solid fa-user-pen"></i>
-                    <span>${escapeHtml(p.author || '匿名')}</span>
+                    <span class="card-author-name">${escapeHtml(p.author || '匿名')}</span>
+                    ${isMine ? '<span class="card-meta-dot">·</span><span class="card-owner-mark">我的</span>' : ''}
+                    ${hasRef ? '<span class="card-meta-dot">·</span><span class="card-ref-mark">双图</span>' : ''}
                   </div>
                   <div class="card-stats">
-                    <div class="card-stat-item card-stat-like ${isLiked ? 'liked' : ''}">
-                      <i class="fa-solid fa-heart"></i>
+                    <span class="card-stat-item card-stat-like ${isLiked ? 'liked' : ''}">
+                      ${svgIcon('i-heart', 13, isLiked ? 'ico-fill' : '')}
                       <span>${safeCount(p.likes)}</span>
-                    </div>
-                    <div class="card-stat-item card-stat-dl">
-                      <i class="fa-solid fa-download"></i>
+                    </span>
+                    <span class="card-stat-item card-stat-dl">
+                      ${svgIcon('i-download', 13)}
                       <span>${safeCount(p.downloads)}</span>
-                    </div>
+                    </span>
                   </div>
                 </div>
               </div>
-            </div>
+            </article>
           `;
         });
 
         container.innerHTML = html;
 
-        // 绑定卡片交互
         container.querySelectorAll('.preset-card').forEach(card => {
           card.onclick = () => {
-            const id = card.dataset.id;
-            const p = allPresets.find(x => x.id === id);
+            const p = allPresets.find(x => x.id === card.dataset.id);
             if (p) openDetailModal(p);
           };
         });
 
-        // 快速复制正面
         container.querySelectorAll('.copy-pos-quick').forEach(btn => {
           btn.onclick = () => {
             const p = allPresets.find(x => x.id === btn.dataset.id);
-            if (p) copyText(p.positive, `已复制「${p.title}」正面提示词！`);
+            if (p) copyText(p.positive, `已复制「${p.title}」正面提示词`);
           };
         });
 
-        // 快速复制负面
         container.querySelectorAll('.copy-neg-quick').forEach(btn => {
           btn.onclick = () => {
             const p = allPresets.find(x => x.id === btn.dataset.id);
-            if (p) copyText(p.negative, `已复制「${p.title}」负面提示词！`);
+            if (p) copyText(p.negative, `已复制「${p.title}」负面提示词`);
           };
         });
 
-        // 快速点赞
         container.querySelectorAll('.like-quick').forEach(btn => {
           btn.onclick = async () => {
             const p = allPresets.find(x => x.id === btn.dataset.id);
@@ -1729,7 +2144,6 @@
           };
         });
 
-        // 快速分享链接
         container.querySelectorAll('.share-quick').forEach(btn => {
           btn.onclick = () => {
             const p = allPresets.find(x => x.id === btn.dataset.id);
@@ -1738,22 +2152,14 @@
         });
       }
 
-      // 更新弹窗点赞按钮状态（统一安全更新，防 DOM 缺失异常）
       function updateModalLikeButton(p, isLiked) {
         const mLike = document.getElementById('modal-likes');
         if (mLike) mLike.textContent = p.likes || 0;
         const btn = document.getElementById('modal-btn-like');
         if (!btn) return;
         const count = p.likes || 0;
-        if (isLiked) {
-          btn.classList.add('btn-gold');
-          btn.classList.remove('btn-primary');
-          btn.innerHTML = `<i class="fa-solid fa-heart"></i> <span>已点赞 (${count})</span>`;
-        } else {
-          btn.classList.add('btn-primary');
-          btn.classList.remove('btn-gold');
-          btn.innerHTML = `<i class="fa-solid fa-heart"></i> <span>点赞 (${count})</span>`;
-        }
+        btn.classList.toggle('btn-accent', Boolean(isLiked));
+        btn.innerHTML = `${svgIcon('i-heart', 15, isLiked ? 'ico-fill' : '')} <span>${isLiked ? '已点赞' : '点赞'} (${count})</span>`;
       }
 
       function updateCardInPlace(p, opts) {
@@ -1762,12 +2168,17 @@
           if (card.dataset.id !== p.id) continue;
           if (opts && 'isLiked' in opts) {
             const likeQuick = card.querySelector('.like-quick');
-            const likeIcon = likeQuick?.querySelector('i');
             const likeStat = card.querySelector('.card-stat-like');
             const likeSpan = likeStat?.querySelector('span');
-            if (likeQuick) likeQuick.classList.toggle('liked', opts.isLiked);
-            if (likeIcon) likeIcon.style.color = opts.isLiked ? '#f43f5e' : '';
-            if (likeStat) likeStat.classList.toggle('liked', opts.isLiked);
+            if (likeQuick) {
+              likeQuick.classList.toggle('liked', opts.isLiked);
+              likeQuick.innerHTML = svgIcon('i-heart', 14, opts.isLiked ? 'ico-fill' : '');
+            }
+            if (likeStat) {
+              likeStat.classList.toggle('liked', opts.isLiked);
+              const statIco = likeStat.querySelector('svg');
+              if (statIco) statIco.classList.toggle('ico-fill', opts.isLiked);
+            }
             if (likeSpan) likeSpan.textContent = safeCount(p.likes);
           }
           if (opts && opts.downloads) {
@@ -1777,7 +2188,6 @@
         }
       }
 
-      // 点赞处理 (支持 Toggle 收藏 / 取消收藏，并彻底防御 null 异常)
       let isLiking = false;
       async function handleLike(p) {
         if (isLiking) return;
@@ -1794,10 +2204,10 @@
             const isNowLiked = (data.action === 'liked');
             if (isNowLiked) {
               addLikedId(p.id);
-              toast(`已为「${p.title}」点赞 ❤️`, 'success');
+              toast(`已收藏「${p.title}」`, 'success');
             } else {
               removeLikedId(p.id);
-              toast(`已取消「${p.title}」的点赞 🤍`, 'info');
+              toast(`已取消「${p.title}」的点赞`, 'info');
             }
             if (currentFilterModel === 'liked' || currentSort === 'likes') {
               renderCards();
@@ -1817,7 +2227,6 @@
         }
       }
 
-      // 下载预设 JSON (100% 适配 SillyTavern RBQ 格式)
       async function handleDownload(p) {
         try {
           fetch('/api/download', {
@@ -1857,7 +2266,7 @@
           a.download = `rbq-preset-${(p.title || 'preset').replace(/[\/\\?%*:|"<>]/g, '_')}.json`;
           a.click();
           URL.revokeObjectURL(url);
-          toast(`已导出「${p.title}」预设 JSON，可在酒馆中直接导入！`, 'success');
+          toast(`已导出「${p.title}」预设 JSON`, 'success');
         } catch (err) {
           toast(`导出失败: ${err.message}`, 'error');
         }
@@ -1865,7 +2274,6 @@
 
       let detailViewToken = 0;
 
-      // 打开详情弹窗
       function openDetailModal(p, opts = {}) {
         try {
           ++detailViewToken;
@@ -1881,21 +2289,7 @@
 
           const badge = document.getElementById('modal-model-badge');
           if (badge) {
-            const m = (p.model || 'V5').toUpperCase();
-            badge.textContent = m;
-            if (m === 'GENERAL') {
-              badge.style.color = '#34d399';
-              badge.style.background = 'rgba(16, 185, 129, 0.18)';
-              badge.style.borderColor = 'rgba(16, 185, 129, 0.35)';
-            } else if (m.includes('V4')) {
-              badge.style.color = '#7dd3fc';
-              badge.style.background = 'rgba(56, 189, 248, 0.18)';
-              badge.style.borderColor = 'rgba(56, 189, 248, 0.35)';
-            } else {
-              badge.style.color = '#f0abfc';
-              badge.style.background = 'rgba(217, 70, 239, 0.18)';
-              badge.style.borderColor = 'rgba(217, 70, 239, 0.35)';
-            }
+            badge.textContent = formatModelLabel(p.model);
           }
 
           const modalImg = document.getElementById('modal-img');
@@ -1924,15 +2318,12 @@
           if (refSrc) {
             if (viewTabs) viewTabs.style.display = 'flex';
             if (imgBadge) {
-              imgBadge.style.display = 'inline-flex';
-              imgBadge.innerHTML = '<i class="fa-solid fa-flask"></i> 官方基准图';
-              imgBadge.style.background = 'linear-gradient(135deg, rgba(168,85,247,0.9), rgba(236,72,153,0.9))';
+              imgBadge.style.display = 'inline-block';
+              imgBadge.textContent = '官方基准图';
             }
             if (tabBm && tabRef) {
-              tabBm.style.background = 'linear-gradient(135deg, #a855f7, #ec4899)';
-              tabBm.style.color = '#fff';
-              tabRef.style.background = 'transparent';
-              tabRef.style.color = '#94a3b8';
+              tabBm.classList.add('is-active');
+              tabRef.classList.remove('is-active');
 
               const preImg = new Image();
               preImg.src = refSrc;
@@ -1940,25 +2331,9 @@
               function switchWebDetailView(targetSrc, isRef) {
                 if (!targetSrc) return;
                 const reqToken = ++detailViewToken;
-                if (isRef) {
-                  tabRef.style.background = 'linear-gradient(135deg, #0284c7, #2563eb)';
-                  tabRef.style.color = '#fff';
-                  tabBm.style.background = 'transparent';
-                  tabBm.style.color = '#94a3b8';
-                  if (imgBadge) {
-                    imgBadge.innerHTML = '<i class="fa-solid fa-image"></i> 自制参考图';
-                    imgBadge.style.background = 'linear-gradient(135deg, rgba(56,189,248,0.9), rgba(37,99,235,0.9))';
-                  }
-                } else {
-                  tabBm.style.background = 'linear-gradient(135deg, #a855f7, #ec4899)';
-                  tabBm.style.color = '#fff';
-                  tabRef.style.background = 'transparent';
-                  tabRef.style.color = '#94a3b8';
-                  if (imgBadge) {
-                    imgBadge.innerHTML = '<i class="fa-solid fa-flask"></i> 官方基准图';
-                    imgBadge.style.background = 'linear-gradient(135deg, rgba(168,85,247,0.9), rgba(236,72,153,0.9))';
-                  }
-                }
+                tabBm.classList.toggle('is-active', !isRef);
+                tabRef.classList.toggle('is-active', isRef);
+                if (imgBadge) imgBadge.textContent = isRef ? '自制参考图' : '官方基准图';
 
                 if (modalImg.getAttribute('data-loaded-src') === targetSrc) {
                   modalImg.src = targetSrc;
@@ -1970,17 +2345,13 @@
                 if (imgLoading) imgLoading.style.display = 'flex';
                 modalImg.style.opacity = '0.35';
 
-                const onLoaded = () => {
-                  if (imgLoading) imgLoading.style.display = 'none';
-                  modalImg.style.opacity = '1';
-                  modalImg.setAttribute('data-loaded-src', targetSrc);
-                };
-
                 const temp = new Image();
                 temp.onload = () => {
                   if (reqToken !== detailViewToken) return;
                   modalImg.src = targetSrc;
-                  onLoaded();
+                  if (imgLoading) imgLoading.style.display = 'none';
+                  modalImg.style.opacity = '1';
+                  modalImg.setAttribute('data-loaded-src', targetSrc);
                 };
                 temp.onerror = () => {
                   if (reqToken !== detailViewToken) return;
@@ -1990,15 +2361,8 @@
                 temp.src = targetSrc;
               }
 
-              tabBm.onclick = (e) => {
-                e.stopPropagation();
-                switchWebDetailView(bmSrc, false);
-              };
-
-              tabRef.onclick = (e) => {
-                e.stopPropagation();
-                switchWebDetailView(refSrc, true);
-              };
+              tabBm.onclick = (e) => { e.stopPropagation(); switchWebDetailView(bmSrc, false); };
+              tabRef.onclick = (e) => { e.stopPropagation(); switchWebDetailView(refSrc, true); };
             }
           } else {
             if (viewTabs) viewTabs.style.display = 'none';
@@ -2019,7 +2383,6 @@
           }
 
           document.getElementById('modal-pos').textContent = p.positive || '(无)';
-          
           const negEl = document.getElementById('modal-neg');
           const negBox = document.getElementById('modal-neg-container');
           if (p.negative) {
@@ -2029,33 +2392,34 @@
             negBox.style.display = 'none';
           }
 
-          // 参数
           const params = p.params || {};
+          const SAMPLER_LABELS = {
+            k_euler_ancestral: 'Euler a',
+            k_euler: 'Euler',
+            k_dpmpp_2s_ancestral: 'DPM++ 2S a',
+            k_dpmpp_2m_sde: 'DPM++ 2M SDE',
+            k_dpmpp_sde: 'DPM++ SDE',
+            k_dpmpp_2m: 'DPM++ 2M',
+            ddim_v3: 'DDIM v3',
+          };
+          const rawSampler = String(params.sampler ?? '').trim();
           document.getElementById('modal-p-scale').textContent = params.scale ?? '-';
-          document.getElementById('modal-p-sampler').textContent = params.sampler ?? '-';
+          document.getElementById('modal-p-sampler').textContent = SAMPLER_LABELS[rawSampler] || rawSampler || '-';
           document.getElementById('modal-p-steps').textContent = params.steps ?? '-';
           document.getElementById('modal-p-rescale').textContent = params.cfgRescale ?? '-';
 
-          // 标签
           const tagsContainer = document.getElementById('modal-tags');
           if (Array.isArray(p.tags) && p.tags.length > 0) {
-            tagsContainer.innerHTML = p.tags.map(t => `<span class="tag-pill" style="cursor:default;"># ${escapeHtml(t)}</span>`).join('');
+            tagsContainer.innerHTML = p.tags.map(t => `<span>#${escapeHtml(t)}</span>`).join('');
           } else {
-            tagsContainer.innerHTML = '<span style="font-size:11px; color:#64748b;">(无标签)</span>';
+            tagsContainer.innerHTML = '';
           }
 
-          // 作者本人编辑/下架权限按钮
           const editBtn = document.getElementById('modal-btn-edit');
           const delBtn = document.getElementById('modal-btn-del');
-          if (isMine) {
-            editBtn.style.display = 'inline-flex';
-            delBtn.style.display = 'inline-flex';
-          } else {
-            editBtn.style.display = 'none';
-            delBtn.style.display = 'none';
-          }
+          editBtn.style.display = isMine ? 'inline-flex' : 'none';
+          delBtn.style.display = isMine ? 'inline-flex' : 'none';
 
-          // 点赞按钮初始态
           const isLiked = getLikedIds().includes(p.id);
           updateModalLikeButton(p, isLiked);
 
@@ -2079,11 +2443,8 @@
         const pid = getPresetIdFromUrl();
         if (pid) {
           const found = allPresets.find(x => x.id === pid);
-          if (found) {
-            openDetailModal(found, { syncUrl: false });
-          } else {
-            closeDetailModal({ syncUrl: false });
-          }
+          if (found) openDetailModal(found, { syncUrl: false });
+          else closeDetailModal({ syncUrl: false });
         } else {
           const detailModal = document.getElementById('detail-modal');
           if (detailModal && detailModal.classList.contains('open')) {
@@ -2092,29 +2453,19 @@
         }
       });
 
-      // 事件监听绑定
       document.getElementById('modal-close-btn').onclick = closeDetailModal;
-      document.getElementById('detail-modal').onclick = (e) => {
-        if (e.target.id === 'detail-modal') closeDetailModal();
+      document.getElementById('detail-modal').onclick = (e) => { if (e.target.id === 'detail-modal') closeDetailModal(); };
+      document.getElementById('modal-copy-pos').onclick = () => { if (activePreset) copyText(activePreset.positive, '已复制正面提示词'); };
+      document.getElementById('modal-copy-neg').onclick = () => { if (activePreset) copyText(activePreset.negative, '已复制负面提示词'); };
+      document.getElementById('modal-btn-draw2').onclick = () => {
+        if (!activePreset) return;
+        copyText(activePreset.positive || '', '已复制正面画师串，正在打开在线画板...');
+        window.open('https://gnai.rbq.my/static/draw2/index.html', '_blank', 'noopener,noreferrer');
       };
+      document.getElementById('modal-btn-like').onclick = async () => { if (activePreset) await handleLike(activePreset); };
+      document.getElementById('modal-btn-download').onclick = async () => { if (activePreset) await handleDownload(activePreset); };
+      document.getElementById('modal-btn-share').onclick = () => { if (activePreset) sharePreset(activePreset); };
 
-      document.getElementById('modal-copy-pos').onclick = () => {
-        if (activePreset) copyText(activePreset.positive, '已复制正面提示词！');
-      };
-      document.getElementById('modal-copy-neg').onclick = () => {
-        if (activePreset) copyText(activePreset.negative, '已复制负面提示词！');
-      };
-      document.getElementById('modal-btn-like').onclick = async () => {
-        if (activePreset) await handleLike(activePreset);
-      };
-      document.getElementById('modal-btn-download').onclick = async () => {
-        if (activePreset) await handleDownload(activePreset);
-      };
-      document.getElementById('modal-btn-share').onclick = () => {
-        if (activePreset) sharePreset(activePreset);
-      };
-
-      // 搜索实时过滤
       const searchInput = document.getElementById('search-input');
       let searchDebounce = null;
       searchInput.oninput = (e) => {
@@ -2125,30 +2476,30 @@
         }, 150);
       };
 
-      // 模型 Tab 切换
       document.querySelectorAll('#model-tabs .tab-item').forEach(tab => {
         tab.onclick = () => {
-          document.querySelectorAll('#model-tabs .tab-item').forEach(t => t.classList.remove('active'));
+          document.querySelectorAll('#model-tabs .tab-item').forEach(t => {
+            t.classList.remove('active');
+            t.setAttribute('aria-selected', 'false');
+          });
           tab.classList.add('active');
+          tab.setAttribute('aria-selected', 'true');
           currentFilterModel = tab.dataset.model;
           renderTagPills();
           renderCards();
         };
       });
 
-      // 排序选择
       document.getElementById('sort-select').onchange = (e) => {
         currentSort = e.target.value;
         renderCards();
       };
 
-      // 刷新按钮
       document.getElementById('btn-refresh').onclick = () => {
         toast('正在刷新预设列表...', 'info');
         fetchPresets();
       };
 
-      // 创作者中心弹窗
       const creatorModal = document.getElementById('creator-modal');
       document.getElementById('btn-creator-center').onclick = () => {
         document.getElementById('creator-input').value = getCreatorKey();
@@ -2172,7 +2523,7 @@
         creatorRotateBtn.onclick = async () => {
           const oldKey = document.getElementById('creator-input').value.trim();
           if (!oldKey) {
-            toast('请先在输入框中填入当前需要迁移的旧个人码', 'error');
+            toast('请先填入当前需要迁移的旧个人码', 'error');
             return;
           }
           if (!confirm('确认将当前旧个人码名下的所有作品迁移至新生成的 16 位安全身份码吗？迁移后旧码立即失效，其他设备需改填新码。')) return;
@@ -2201,7 +2552,7 @@
             document.getElementById('creator-input').value = newKey;
             setCreatorKey(newKey);
             creatorModal.classList.remove('open');
-            toast(moved > 0 ? `换码成功！已迁移 ${moved} 个作品至新码（请妥善保存）` : '已切换为新生成的 16 位安全身份码', 'success');
+            toast(moved > 0 ? `换码成功，已迁移 ${moved} 个作品至新码` : '已切换为新生成的 16 位安全身份码', 'success');
             await refreshMyPresetIds();
             renderTagPills();
             renderCards();
@@ -2221,7 +2572,6 @@
         refreshMyPresetIds().then(() => { renderTagPills(); renderCards(); });
       };
 
-      // 编辑弹窗
       let editWebRefBase64 = null;
       const editModal = document.getElementById('edit-modal');
       const editRefImg = document.getElementById('edit-ref-img');
@@ -2248,14 +2598,10 @@
         document.getElementById('edit-neg').value = activePreset.negative || '';
 
         const ep = activePreset.params || {};
-        const pScaleEl = document.getElementById('edit-p-scale');
-        const pSamplerEl = document.getElementById('edit-p-sampler');
-        const pStepsEl = document.getElementById('edit-p-steps');
-        const pRescaleEl = document.getElementById('edit-p-rescale');
-        if (pScaleEl) pScaleEl.value = ep.scale ?? '';
-        if (pSamplerEl) pSamplerEl.value = ep.sampler || '';
-        if (pStepsEl) pStepsEl.value = ep.steps ?? '';
-        if (pRescaleEl) pRescaleEl.value = ep.cfgRescale ?? '';
+        document.getElementById('edit-p-scale').value = ep.scale ?? '';
+        document.getElementById('edit-p-sampler').value = ep.sampler || '';
+        document.getElementById('edit-p-steps').value = ep.steps ?? '';
+        document.getElementById('edit-p-rescale').value = ep.cfgRescale ?? '';
 
         editWebRefBase64 = null;
         if (safeImageUrl(activePreset.referenceUrl)) {
@@ -2300,7 +2646,6 @@
               if (!b64.startsWith('data:image/webp')) {
                 b64 = canvas.toDataURL('image/jpeg', 0.85);
               }
-
               editWebRefBase64 = b64;
               editRefImg.src = b64;
               editRefImg.style.display = 'block';
@@ -2372,8 +2717,8 @@
         }
 
         editSaveBtn.disabled = true;
-        const origHtml = editSaveBtn.innerHTML;
-        editSaveBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 保存中...';
+        const origText = editSaveBtn.textContent;
+        editSaveBtn.textContent = '保存中...';
         try {
           const res = await fetch('/api/update', {
             method: 'POST',
@@ -2382,12 +2727,10 @@
           });
           const data = await res.json();
           if (data.success) {
-            toast('预设信息已更新成功！', 'success');
+            toast('预设信息已更新', 'success');
             editModal.classList.remove('open');
             await fetchPresets();
-            if (data.item) {
-              openDetailModal(data.item);
-            }
+            if (data.item) openDetailModal(data.item);
           } else {
             toast(`更新失败: ${data.error || '未授权'}`, 'error');
           }
@@ -2395,28 +2738,23 @@
           toast(`网络错误: ${err.message}`, 'error');
         } finally {
           editSaveBtn.disabled = false;
-          editSaveBtn.innerHTML = origHtml;
+          editSaveBtn.textContent = origText;
         }
       };
 
-      // 下架预设
       document.getElementById('modal-btn-del').onclick = async () => {
         if (!activePreset) return;
         if (!confirm(`确定要永久下架并删除预设「${activePreset.title}」吗？此操作不可恢复。`)) return;
         const myKey = getCreatorKey();
-
         try {
           const res = await fetch('/api/delete', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              id: activePreset.id,
-              creatorKey: myKey
-            })
+            body: JSON.stringify({ id: activePreset.id, creatorKey: myKey })
           });
           const data = await res.json();
           if (data.success) {
-            toast(`预设「${activePreset.title}」已下架删除！`, 'success');
+            toast(`预设「${activePreset.title}」已下架`, 'success');
             closeDetailModal();
             await fetchPresets();
           } else {
@@ -2427,12 +2765,8 @@
         }
       };
 
-      // 社区共享与免责/下架声明弹窗
       const noticeModal = document.getElementById('notice-modal');
-      const openNoticeModal = (e) => {
-        if (e) e.preventDefault();
-        noticeModal?.classList.add('open');
-      };
+      const openNoticeModal = (e) => { if (e) e.preventDefault(); noticeModal?.classList.add('open'); };
       const closeNoticeModal = () => noticeModal?.classList.remove('open');
       document.getElementById('btn-notice')?.addEventListener('click', openNoticeModal);
       document.getElementById('btn-notice-inline')?.addEventListener('click', openNoticeModal);
@@ -2440,48 +2774,34 @@
       document.getElementById('notice-close-btn')?.addEventListener('click', closeNoticeModal);
       document.getElementById('notice-ok-btn')?.addEventListener('click', closeNoticeModal);
       if (noticeModal) {
-        noticeModal.onclick = (e) => {
-          if (e.target.id === 'notice-modal') closeNoticeModal();
-        };
+        noticeModal.onclick = (e) => { if (e.target.id === 'notice-modal') closeNoticeModal(); };
       }
 
-      // 大图灯箱与全局 Esc 关闭栈
       const imgLightbox = document.getElementById('img-lightbox');
       const lightboxCloseBtn = document.getElementById('lightbox-close-btn');
-      if (imgLightbox) {
-        imgLightbox.onclick = () => imgLightbox.classList.remove('open');
-      }
+      if (imgLightbox) imgLightbox.onclick = () => imgLightbox.classList.remove('open');
       if (lightboxCloseBtn) {
         lightboxCloseBtn.onclick = (e) => {
           e.stopPropagation();
           imgLightbox?.classList.remove('open');
         };
       }
+
       document.addEventListener('keydown', (e) => {
+        if (e.key === '/' && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') {
+          e.preventDefault();
+          searchInput.focus();
+          return;
+        }
         if (e.key !== 'Escape') return;
-        if (imgLightbox && imgLightbox.classList.contains('open')) {
-          imgLightbox.classList.remove('open');
-          return;
-        }
-        if (editModal.classList.contains('open')) {
-          editModal.classList.remove('open');
-          return;
-        }
-        if (creatorModal.classList.contains('open')) {
-          creatorModal.classList.remove('open');
-          return;
-        }
-        if (noticeModal && noticeModal.classList.contains('open')) {
-          closeNoticeModal();
-          return;
-        }
+        if (imgLightbox && imgLightbox.classList.contains('open')) { imgLightbox.classList.remove('open'); return; }
+        if (editModal.classList.contains('open')) { editModal.classList.remove('open'); return; }
+        if (creatorModal.classList.contains('open')) { creatorModal.classList.remove('open'); return; }
+        if (noticeModal && noticeModal.classList.contains('open')) { closeNoticeModal(); return; }
         const detailModal = document.getElementById('detail-modal');
-        if (detailModal && detailModal.classList.contains('open')) {
-          closeDetailModal();
-        }
+        if (detailModal && detailModal.classList.contains('open')) closeDetailModal();
       });
 
-      // 初始化
       updateCreatorButtonState();
       fetchPresets();
     })();

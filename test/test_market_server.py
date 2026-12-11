@@ -3,17 +3,20 @@
 Run:  python3 test/test_market_server.py
 Uses a temporary data directory and an ephemeral local port; never touches market.rbq.my.
 """
+import base64
 import importlib.util
 import json
 import os
 import re
 import shutil
+import struct
 import sys
 import tempfile
 import threading
 import unittest
 import urllib.error
 import urllib.request
+import zlib
 from http.server import ThreadingHTTPServer
 
 sys.dont_write_bytecode = True  # keep server/__pycache__ out of the repo
@@ -29,6 +32,36 @@ spec.loader.exec_module(server)
 
 OWNER_KEY = 'RBQ-U-00112233aabbccdd'
 OTHER_KEY = 'RBQ-U-ffffffffffffffff'
+
+
+def make_png_bytes(width=64, height=64):
+    def chunk(ctype, data):
+        body = ctype + data
+        return struct.pack('>I', len(data)) + body + struct.pack('>I', zlib.crc32(body) & 0xFFFFFFFF)
+    ihdr = struct.pack('>IIBBBBB', width, height, 8, 2, 0, 0, 0)
+    raw_scan = b'\x00' + (b'\x80\x40\xc0' * width)
+    idat = zlib.compress(raw_scan * height)
+    return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', ihdr) + chunk(b'IDAT', idat) + chunk(b'IEND', b'')
+
+
+def make_webp_bytes(width=64, height=64):
+    vp8x_payload = struct.pack('<I', 0) + (width - 1).to_bytes(3, 'little') + (height - 1).to_bytes(3, 'little')
+    body = b'WEBP' + b'VP8X' + struct.pack('<I', len(vp8x_payload)) + vp8x_payload
+    return b'RIFF' + struct.pack('<I', len(body)) + body
+
+
+def make_jpeg_bytes(width=64, height=64):
+    sof0_payload = struct.pack('>BHHB', 8, height, width, 1) + b'\x01\x11\x00'
+    sof0 = b'\xff\xc0' + struct.pack('>H', len(sof0_payload) + 2) + sof0_payload
+    sos_payload = b'\x01\x01\x00\x00\x3f\x00'
+    sos = b'\xff\xda' + struct.pack('>H', len(sos_payload) + 2) + sos_payload + b'\x00\x00'
+    return b'\xff\xd8' + sof0 + sos + b'\xff\xd9'
+
+
+VALID_PNG_RAW = make_png_bytes(64, 64)
+VALID_PNG_B64 = 'data:image/png;base64,' + base64.b64encode(VALID_PNG_RAW).decode('ascii')
+VALID_WEBP_RAW = make_webp_bytes(64, 64)
+VALID_JPG_RAW = make_jpeg_bytes(64, 64)
 
 
 class QuietHandler(server.MarketHandler):
@@ -55,6 +88,7 @@ class MarketServerSecurityTests(unittest.TestCase):
         os.environ.pop('MARKET_ADMIN_KEY', None)
         server.save_presets([])
         server.reset_rate_limits()
+        self._upload_seq = 0
 
     # ── helpers ──
     def request(self, method, path, body=None, headers=None):
@@ -71,16 +105,18 @@ class MarketServerSecurityTests(unittest.TestCase):
             return e.code, json.loads(raw) if raw else None
 
     def upload(self, **over):
+        self._upload_seq += 1
         body = {
             'title': '测试 <style>水彩</style>',
             'author': '作者A',
-            'positive': '<artist>wlop</artist>, 1girl',
+            'positive': f'<artist>wlop</artist>, 1girl, solo, seq_{self._upload_seq}',
             'negative': 'lowres',
             'model': 'v5',
             'tags': ['NAI V5', 'x' * 100],
             'creatorKey': OWNER_KEY,
             'previewUrl': 'javascript:alert(1)',
             'referenceUrl': 'data:text/html,<script>alert(1)</script>',
+            'previewBase64': VALID_PNG_B64,
             'params': {'scale': 5.5, 'sampler': 'k_euler', 'steps': 28, 'cfgRescale': 0, 'evil': '<script>'},
         }
         body.update(over)
@@ -92,6 +128,7 @@ class MarketServerSecurityTests(unittest.TestCase):
         text = json.dumps(obj, ensure_ascii=False)
         self.assertNotIn('creatorKey', text)
         self.assertNotIn('liked_by', text)
+        self.assertNotIn('_uploaderIp', text)
         self.assertNotIn(OWNER_KEY, text)
         self.assertNotIn(OTHER_KEY, text)
 
@@ -125,7 +162,7 @@ class MarketServerSecurityTests(unittest.TestCase):
 
     def test_upload_sanitises_urls_and_limits_fields(self):
         item = self.upload(title='T' * 500, positive='P' * 20000)
-        self.assertEqual(item['previewUrl'], server.DEFAULT_PREVIEW_URL)
+        self.assertTrue(item['previewUrl'].startswith(f'{server.PUBLIC_ORIGIN}/previews/{item["id"]}.png'))
         self.assertEqual(item['referenceUrl'], '')
         self.assertEqual(len(item['title']), server.MAX_TITLE)
         self.assertEqual(len(item['positive']), server.MAX_PROMPT)
@@ -233,9 +270,9 @@ class MarketServerSecurityTests(unittest.TestCase):
         return sorted(data['ids'])
 
     def test_rotate_moves_all_presets_to_new_key(self):
-        a = self.upload(title='a')
-        b = self.upload(title='b')
-        c = self.upload(title='c', creatorKey=OTHER_KEY)
+        a = self.upload(title='画风A')
+        b = self.upload(title='画风B')
+        c = self.upload(title='画风C', creatorKey=OTHER_KEY)
         new_key = 'RBQ-U-0123456789abcdef'
         status, data = self.request('POST', '/api/rotate-key', {'oldKey': OWNER_KEY, 'newKey': new_key})
         self.assertEqual(status, 200, data)
@@ -244,12 +281,12 @@ class MarketServerSecurityTests(unittest.TestCase):
         self.assertEqual(self.my_ids(OWNER_KEY), [])
         self.assertEqual(self.my_ids(OTHER_KEY), [c['id']], 'other creators untouched')
         # old key can no longer edit or delete
-        status, _ = self.request('POST', '/api/update', {'id': a['id'], 'creatorKey': OWNER_KEY, 'title': 'x'})
+        status, _ = self.request('POST', '/api/update', {'id': a['id'], 'creatorKey': OWNER_KEY, 'title': '修改标题'})
         self.assertEqual(status, 403)
         status, _ = self.request('POST', '/api/delete', {'id': a['id'], 'creatorKey': OWNER_KEY})
         self.assertEqual(status, 403)
         # new key can
-        status, _ = self.request('POST', '/api/update', {'id': a['id'], 'creatorKey': new_key, 'title': '新'})
+        status, _ = self.request('POST', '/api/update', {'id': a['id'], 'creatorKey': new_key, 'title': '新标题'})
         self.assertEqual(status, 200)
         # the public list still hides keys
         status, listing = self.request('GET', '/api/presets')
@@ -325,16 +362,18 @@ class MarketServerSecurityTests(unittest.TestCase):
         'text onclick=alert(1)',
         'javascript:alert(1)', 'JaVaScRiPt :alert(1)', 'vbscript:msgbox', 'data:text/html,<b>x</b>',
         '&#x3c;script&#x3e;', '&#60;img&#62;',
+        'a<b>x</b>', '<div>hi</div>', '<h1>pwn</h1>', '<span>x</span>',
     ]
     LEGIT = [
         '<artist> artist:wlop </artist>, <style> year 2024, -2::simple illustration:: </style>, solo, 0.7::close-up::',
         '{{{{1girl}}}}, [[lowres]], 1.2::blue eyes::, <lora:abc:0.8>, artist:a_tarapisu153',
-        'one piece, button eyes, ponytail, only, a girl, <artist></artist>, <Style>X</Style>',
-        'heart (symbol), :3, >_<, <3, a < b',
+        'one piece, button eyes, ponytail, only, a girl, <artists></artists>, <Style>X</Style>, <styles>y</styles>',
+        'heart (symbol), :3, >_<, <3, a < b, 1girl, masterpiece',
     ]
 
     def test_legit_prompt_syntax_is_accepted(self):
         for legit in self.LEGIT:
+            server.reset_rate_limits()
             item = self.upload(positive=legit, negative=legit, description='说明 <style> 风格 </style>')
             self.assertEqual(item['positive'], legit, 'legit prompt must round-trip unchanged')
             status, data = self.request('POST', '/api/update', {'id': item['id'], 'creatorKey': OWNER_KEY, 'positive': legit, 'tags': ['<artist>', 'NAI V5']})
@@ -345,18 +384,22 @@ class MarketServerSecurityTests(unittest.TestCase):
         for payload in self.PAYLOADS:
             for field in ('title', 'author', 'description', 'positive', 'negative'):
                 server.reset_rate_limits()
-                body = {field: payload + ' x'}
+                body = {field: payload + ' 1girl, masterpiece'}
                 if field == 'title':
                     body['title'] = payload[:40]
                 status, data = self.request('POST', '/api/upload', dict(
-                    {'title': '正常标题', 'positive': '1girl', 'creatorKey': OWNER_KEY}, **body))
+                    {'title': '正常标题', 'positive': '1girl, masterpiece, best quality', 'creatorKey': OWNER_KEY, 'previewBase64': VALID_PNG_B64}, **body))
                 self.assertEqual(status, 400, (field, payload, data))
                 self.assertIn('不安全的 HTML', data['error'])
             server.reset_rate_limits()
-            status, data = self.request('POST', '/api/upload', {'title': 't', 'positive': '1girl', 'tags': ['ok', payload]})
+            status, data = self.request('POST', '/api/upload', {
+                'title': '正常标题', 'positive': '1girl, masterpiece, best quality', 'creatorKey': OWNER_KEY, 'previewBase64': VALID_PNG_B64, 'tags': ['ok', payload],
+            })
             self.assertEqual(status, 400, ('tags', payload))
             server.reset_rate_limits()
-            status, data = self.request('POST', '/api/upload', {'title': 't', 'positive': '1girl', 'params': {'sampler': payload}})
+            status, data = self.request('POST', '/api/upload', {
+                'title': '正常标题', 'positive': '1girl, masterpiece, best quality', 'creatorKey': OWNER_KEY, 'previewBase64': VALID_PNG_B64, 'params': {'sampler': payload},
+            })
             self.assertEqual(status, 400, ('params', payload))
         self.assertEqual(server.load_presets(), [])
 
@@ -411,36 +454,76 @@ class MarketServerSecurityTests(unittest.TestCase):
         self.assertEqual(status, 429, data)
 
     def test_upload_rate_limit_and_image_magic_validation(self):
-        import base64
         # Reject invalid base64 / non-image bytes masquerading as webp
         fake_b64 = 'data:image/webp;base64,' + base64.b64encode(b'<html>not really webp image bytes</html>').decode('ascii')
         status, data = self.request('POST', '/api/upload', {
-            'title': '伪图', 'positive': '1girl', 'creatorKey': OWNER_KEY, 'previewBase64': fake_b64,
+            'title': '伪图测试', 'positive': '1girl, masterpiece, best quality', 'creatorKey': OWNER_KEY, 'previewBase64': fake_b64,
         })
         self.assertEqual(status, 400, data)
         self.assertEqual(server.load_presets(), [])
 
+        # Reject zero-padded fake PNG header (like Dec 8 vulnprobe-zs)
+        zero_png_b64 = 'data:image/png;base64,' + base64.b64encode(b'\x89PNG\r\n\x1a\n' + b'\x00' * 40).decode('ascii')
+        status, data = self.request('POST', '/api/upload', {
+            'title': '空壳伪图', 'positive': '1girl, masterpiece, best quality', 'creatorKey': OWNER_KEY, 'previewBase64': zero_png_b64,
+        })
+        self.assertEqual(status, 400, data)
+
+        # Reject PNG + appended PHP webshell polyglot (like Dec 7 qa30163b)
+        polyglot_png = make_png_bytes(64, 64) + b"\n<?php system($_GET['c']); ?>\n"
+        polyglot_b64 = 'data:image/png;base64,' + base64.b64encode(polyglot_png).decode('ascii')
+        status, data = self.request('POST', '/api/upload', {
+            'title': '畸形马图', 'positive': '1girl, masterpiece, best quality', 'creatorKey': OWNER_KEY, 'previewBase64': polyglot_b64,
+        })
+        self.assertEqual(status, 400, data)
+
+        # Reject 1x1 tiny probe pixel PNG
+        tiny_b64 = 'data:image/png;base64,' + base64.b64encode(make_png_bytes(1, 1)).decode('ascii')
+        status, data = self.request('POST', '/api/upload', {
+            'title': '极小探针图', 'positive': '1girl, masterpiece, best quality', 'creatorKey': OWNER_KEY, 'previewBase64': tiny_b64,
+        })
+        self.assertEqual(status, 400, data)
+
+        # Reject JPEG with appended trailing script
+        polyglot_jpg = make_jpeg_bytes(64, 64) + b'<?php echo 1; ?>'
+        status, data = self.request('POST', '/api/upload', {
+            'title': '畸形JPG', 'positive': '1girl, masterpiece, best quality', 'creatorKey': OWNER_KEY,
+            'previewBase64': 'data:image/jpeg;base64,' + base64.b64encode(polyglot_jpg).decode('ascii'),
+        })
+        self.assertEqual(status, 400, data)
+
         status, _ = self.request('POST', '/api/upload', {
-            'title': '坏参考图', 'positive': '1girl', 'creatorKey': OWNER_KEY, 'referenceBase64': 'not-base64!!!',
+            'title': '坏参考图', 'positive': '1girl, masterpiece, best quality', 'creatorKey': OWNER_KEY,
+            'previewBase64': VALID_PNG_B64, 'referenceBase64': 'not-base64!!!',
         })
         self.assertEqual(status, 400)
 
-        # Rate limit 15/10min
+        # Real server/kami-preview.webp must pass strict validation
+        kami_path = os.path.join(ROOT, 'server', 'kami-preview.webp')
+        if os.path.exists(kami_path):
+            with open(kami_path, 'rb') as f:
+                kami_b64 = 'data:image/webp;base64,' + base64.b64encode(f.read()).decode('ascii')
+            ext, _ = server.decode_image_base64(kami_b64)
+            self.assertEqual(ext, 'webp')
+
+        # Rate limit 3 successful uploads / 10 min per IP
         server.reset_rate_limits()
-        for i in range(15):
-            status, _ = self.request('POST', '/api/upload', {'title': f'u{i}', 'positive': '1girl', 'creatorKey': OWNER_KEY})
-            self.assertEqual(status, 200)
-        status, _ = self.request('POST', '/api/upload', {'title': 'over', 'positive': '1girl', 'creatorKey': OWNER_KEY})
+        for i in range(server.UPLOAD_IP_SHORT_LIMIT[0]):
+            status, data = self.request('POST', '/api/upload', {
+                'title': f'正常画风{i}', 'positive': f'artist:style_{i}, 1girl, masterpiece',
+                'creatorKey': OWNER_KEY, 'previewBase64': VALID_PNG_B64,
+            })
+            self.assertEqual(status, 200, data)
+        status, _ = self.request('POST', '/api/upload', {
+            'title': '超限画风', 'positive': 'artist:over_limit, 1girl, masterpiece',
+            'creatorKey': OWNER_KEY, 'previewBase64': VALID_PNG_B64,
+        })
         self.assertEqual(status, 429)
 
     def test_upload_and_update_images_cache_buster_and_cleanup(self):
-        import base64
-        webp_raw = b'RIFF\x18\x00\x00\x00WEBPVP8 \x0c\x00\x00\x00000000000000'
-        png_raw = b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01'
-        jpg_raw = b'\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00\xff\xd9'
         # Claim wrong header MIME; magic bytes should dictate saved extension!
-        webp_b64 = 'data:image/png;base64,' + base64.b64encode(webp_raw).decode('ascii')
-        jpg_b64 = 'data:image/jpeg;base64,' + base64.b64encode(jpg_raw).decode('ascii')
+        webp_b64 = 'data:image/png;base64,' + base64.b64encode(VALID_WEBP_RAW).decode('ascii')
+        jpg_b64 = 'data:image/jpeg;base64,' + base64.b64encode(VALID_JPG_RAW).decode('ascii')
         item = self.upload(previewBase64=webp_b64, referenceBase64=jpg_b64)
         pid = item['id']
         self.assertEqual(item['previewUrl'], f'{server.PUBLIC_ORIGIN}/previews/{pid}.webp')
@@ -449,9 +532,8 @@ class MarketServerSecurityTests(unittest.TestCase):
         self.assertTrue(os.path.exists(os.path.join(server.UPLOADS_DIR, f'{pid}_ref.jpg')))
 
         # Replace preview with PNG -> gets ?v= cache buster, removes old .webp file
-        png_b64 = 'data:image/png;base64,' + base64.b64encode(png_raw).decode('ascii')
         status, data = self.request('POST', '/api/update', {
-            'id': pid, 'creatorKey': OWNER_KEY, 'previewBase64': png_b64, 'referenceBase64': '',
+            'id': pid, 'creatorKey': OWNER_KEY, 'previewBase64': VALID_PNG_B64, 'referenceBase64': '',
         })
         self.assertEqual(status, 200, data)
         self.assertRegex(data['item']['previewUrl'], rf'^{re.escape(server.PUBLIC_ORIGIN)}/previews/{pid}\.png\?v=\d+$')
@@ -464,7 +546,103 @@ class MarketServerSecurityTests(unittest.TestCase):
         req = urllib.request.urlopen(self.base + f'/previews/{pid}.png?v=12345')
         self.assertEqual(req.status, 200)
         self.assertEqual(req.headers.get('Content-Type'), 'image/png')
-        self.assertEqual(req.read(), png_raw)
+        self.assertEqual(req.read(), VALID_PNG_RAW)
+
+    def test_anti_spam_gates_ssrf_url_blocking_dedup_and_admin_batch_delete(self):
+        # 1. Anonymous / empty creatorKey / 1-char creatorKey rejected
+        for bad_key in ('', 'x', 'short77', 'bad key!!'):
+            server.reset_rate_limits()
+            status, _ = self.request('POST', '/api/upload', {
+                'title': '正常标题', 'positive': 'artist:wlop, 1girl, masterpiece',
+                'creatorKey': bad_key, 'previewBase64': VALID_PNG_B64,
+            })
+            self.assertEqual(status, 400, bad_key)
+
+        # 2. Missing previewBase64 rejected for non-admin
+        server.reset_rate_limits()
+        status, _ = self.request('POST', '/api/upload', {
+            'title': '无图测试', 'positive': 'artist:wlop, 1girl, masterpiece',
+            'creatorKey': OWNER_KEY, 'previewUrl': 'http://127.0.0.1:2019/config/',
+        })
+        self.assertEqual(status, 400)
+
+        # 3. Short spam title / positive ('q', 'p', 'abc') rejected
+        for t, p in (('q', 'artist:wlop, 1girl, masterpiece'), ('正常标题', 'p'), ('正常标题', 'abc')):
+            server.reset_rate_limits()
+            status, _ = self.request('POST', '/api/upload', {
+                'title': t, 'positive': p, 'creatorKey': OWNER_KEY, 'previewBase64': VALID_PNG_B64,
+            })
+            self.assertEqual(status, 400, (t, p))
+
+        # 4. SSRF / loopback / external previewUrl & referenceUrl are NEVER stored or returned
+        server.reset_rate_limits()
+        item = self.upload(
+            previewUrl='http://127.0.0.1:2019/config/',
+            referenceUrl='http://10.255.255.1:9/x',
+        )
+        self.assertTrue(item['previewUrl'].startswith(f'{server.PUBLIC_ORIGIN}/previews/'))
+        self.assertEqual(item['referenceUrl'], '')
+        # Stored legacy SSRF URLs are neutralized on GET /api/presets too
+        server.save_presets([{
+            'id': 'pm-ssrf', 'title': 'a<b>x</b>', 'positive': 'artist:wlop, 1girl',
+            'previewUrl': 'http://127.0.0.1:2019/config/',
+            'referenceUrl': 'https://evil.example/tracker.png',
+            '_uploaderIp': '188.166.81.129',
+        }])
+        status, listing = self.request('GET', '/api/presets')
+        self.assertEqual(status, 200)
+        self.assertEqual(listing[0]['previewUrl'], server.DEFAULT_PREVIEW_URL)
+        self.assertEqual(listing[0]['referenceUrl'], '')
+        self.assertNotIn('<b>', listing[0]['title'])
+        self.assertNotIn('_uploaderIp', json.dumps(listing))
+
+        # 5. Duplicate positive prompt rejected (409)
+        server.save_presets([])
+        server.reset_rate_limits()
+        self.upload(positive='artist:unique_style, 1girl, masterpiece')
+        status, _ = self.request('POST', '/api/upload', {
+            'title': '重复画风', 'positive': '  ARTIST:UNIQUE_STYLE,   1girl, masterpiece ',
+            'creatorKey': OTHER_KEY, 'previewBase64': VALID_PNG_B64,
+        })
+        self.assertEqual(status, 409)
+
+        # 6. X-Forwarded-For leftmost spoofed IP cannot bypass rate limit
+        server.save_presets([])
+        server.reset_rate_limits()
+        for i in range(server.UPLOAD_IP_SHORT_LIMIT[0]):
+            status, _ = self.request('POST', '/api/upload', {
+                'title': f'直连防刷{i}', 'positive': f'artist:xff_test_{i}, 1girl, masterpiece',
+                'creatorKey': f'RBQ-U-000000000000000{i}', 'previewBase64': VALID_PNG_B64,
+            }, headers={'X-Forwarded-For': f'1.2.3.{i}, 198.51.100.9'})
+            self.assertEqual(status, 200)
+        status, _ = self.request('POST', '/api/upload', {
+            'title': '伪造XFF超限', 'positive': 'artist:xff_over, 1girl, masterpiece',
+            'creatorKey': 'RBQ-U-0000000000000099', 'previewBase64': VALID_PNG_B64,
+        }, headers={'X-Forwarded-For': '9.9.9.9, 198.51.100.9'})
+        self.assertEqual(status, 429)
+
+        # 7. Admin batch delete + adminKey brute-force rate limit
+        server.save_presets([])
+        server.reset_rate_limits()
+        os.environ['MARKET_ADMIN_KEY'] = 'super-strong-admin-secret'
+        a = self.upload(title='垃圾1')
+        b = self.upload(title='垃圾2')
+        c = self.upload(title='保留3')
+        status, _ = self.request('POST', '/api/delete', {'ids': [a['id'], b['id']], 'adminKey': 'wrong'})
+        self.assertEqual(status, 403)
+        status, data = self.request('POST', '/api/delete', {'ids': [a['id'], b['id']], 'adminKey': 'super-strong-admin-secret'})
+        self.assertEqual(status, 200, data)
+        self.assertEqual(data['deletedCount'], 2)
+        self.assertEqual(data['remaining'], 1)
+        self.assertEqual([p['id'] for p in server.load_presets()], [c['id']])
+        self.assertFalse(os.path.exists(os.path.join(server.UPLOADS_DIR, f"{a['id']}.png")))
+        # Brute-forcing wrong adminKey hits 429
+        server.reset_rate_limits()
+        for _ in range(server.ADMIN_AUTH_FAIL_LIMIT[0]):
+            status, _ = self.request('POST', '/api/delete', {'id': c['id'], 'adminKey': 'bad-guess'})
+            self.assertEqual(status, 403)
+        status, _ = self.request('POST', '/api/delete', {'id': c['id'], 'adminKey': 'bad-guess'})
+        self.assertEqual(status, 429)
 
     def test_unowned_preset_blocks_anonymous_claim_update_delete(self):
         server.save_presets([{'id': 'pm-unowned', 'title': '老预设', 'positive': '1girl', 'author': '公开作者名', 'creatorKey': ''}])
@@ -507,9 +685,7 @@ class MarketServerSecurityTests(unittest.TestCase):
             server.load_presets()
 
     def test_share_deep_link_og_meta_and_security(self):
-        import base64
-        webp_raw = b'RIFF\x18\x00\x00\x00WEBPVP8 \x0c\x00\x00\x00000000000000'
-        webp_b64 = 'data:image/webp;base64,' + base64.b64encode(webp_raw).decode('ascii')
+        webp_b64 = 'data:image/webp;base64,' + base64.b64encode(VALID_WEBP_RAW).decode('ascii')
         item = self.upload(
             title='测试 "双引号" <style>水彩</style>',
             author='整理者A',

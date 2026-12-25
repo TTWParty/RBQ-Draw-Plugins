@@ -673,7 +673,12 @@
                 );
             }
         }
-        if (gNeg || presetNeg) {
+        const isV5Medium = Boolean(
+            payload.parameters?.tag_hint_uc_preset === 2
+            || payload.parameters?.ucPresetId === 'heavy'
+            || /-medium$/i.test(String(payload.model || ''))
+        );
+        if ((gNeg || presetNeg) && !isV5Medium) {
             if (payload.parameters) {
                 payload.parameters.negative_prompt = resolveNegativePrompt(
                     payload.parameters.negative_prompt, presetNeg, gNeg

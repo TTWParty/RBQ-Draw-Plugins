@@ -25,7 +25,7 @@
     const sdtPreviousApi = { ...RBQ.api };
 
     const PLUGIN_NAME = '智能生图触发器 (Smart Draw Trigger)';
-    const PLUGIN_VERSION = '6.5.57';
+    const PLUGIN_VERSION = '6.5.58';
     const STORAGE_KEY = '_smartDrawTrigger';
     const ALT_STORAGE_KEY = '_smartDrawTriggerSettings';
     const CARD_CLASS = 'rbq-sdt-card';
@@ -10210,8 +10210,15 @@ SCHEMA:
         function gatherUpdatedSegment(tab) {
             const updatedSeg = JSON.parse(JSON.stringify(segResult || {}));
             const negVal = String(modal.querySelector('#rbq-sdt-manual-negative')?.value || '').trim();
-            updatedSeg.negativePrompt = negVal;
-            updatedSeg.uc = negVal;
+            const isMangaSeg = Boolean(updatedSeg?.mangaPage || isMangaRequest());
+            if (negVal || isMangaSeg) {
+                updatedSeg.negativePrompt = negVal;
+                updatedSeg.uc = negVal;
+            } else {
+                delete updatedSeg.negativePrompt;
+                delete updatedSeg.uc;
+                updatedSeg.negative = '';
+            }
 
             if (tab === 'raw' || !isMultiChar) {
                 const rawPrompt = String(modal.querySelector('#rbq-sdt-manual-raw-prompt')?.value || '').trim();
@@ -11769,6 +11776,57 @@ SCHEMA:
         return run;
     }
 
+    function isV5MediumNaiPayload(payload) {
+        const p = payload?.parameters;
+        if (!p || typeof p !== 'object') return false;
+        return p.tag_hint_uc_preset === 2
+            || p.ucPresetId === 'heavy'
+            || /-medium$/i.test(String(payload?.model || ''));
+    }
+
+    function splitTopLevelNegativeTags(raw) {
+        if (!raw || typeof raw !== 'string') return [];
+        const parts = [];
+        let buf = '';
+        let inWeight = false;
+        let braceDepth = 0;
+        for (let i = 0; i < raw.length; i++) {
+            if (raw[i] === ':' && raw[i + 1] === ':') {
+                buf += '::';
+                inWeight = !inWeight;
+                i++;
+                continue;
+            }
+            const ch = raw[i];
+            if (ch === '{' || ch === '[' || ch === '(') braceDepth++;
+            else if (ch === '}' || ch === ']' || ch === ')') braceDepth = Math.max(0, braceDepth - 1);
+            if (ch === ',' && !inWeight && braceDepth === 0) {
+                const t = buf.trim();
+                if (t) parts.push(t);
+                buf = '';
+                continue;
+            }
+            buf += ch;
+        }
+        const tail = buf.trim();
+        if (tail) parts.push(tail);
+        return parts;
+    }
+
+    function mergeNegativePrompts(hostNeg, extraNeg) {
+        const seen = new Set();
+        const out = [];
+        for (const raw of [hostNeg, extraNeg]) {
+            for (const part of splitTopLevelNegativeTags(raw)) {
+                const key = part.toLowerCase().replace(/\s+/g, ' ');
+                if (seen.has(key)) continue;
+                seen.add(key);
+                out.push(part);
+            }
+        }
+        return out.join(', ');
+    }
+
     /* ── NAI V4 payload hook: inject char_captions directly ── */
     function onSdtNaiPayload(payload, context) {
         if (onSdtNaiPayload.disposed) return payload;
@@ -11779,28 +11837,43 @@ SCHEMA:
         const { characters, manga, useCoords, negative, renderSettings, textCompiled } = data;
         if (!characters.length && !manga) return payload;
 
+        const isV5Medium = isV5MediumNaiPayload(payload);
         const charCaptions = characters.map(c => ({
             char_caption: c.caption,
             centers: [sdtParseCoord(c.center)],
         }));
         const negCharCaptions = characters.map(c => ({
-            char_caption: c.uc || '',
+            char_caption: isV5Medium ? '' : (c.uc || ''),
             centers: [sdtParseCoord(c.center)],
         }));
 
-        let existingNegBase = negative !== undefined ? negative : payload.parameters?.v4_negative_prompt?.caption?.base_caption
-            || payload.parameters?.negative_prompt || '';
-        if (negative !== undefined) payload.parameters.negative_prompt = negative;
+        const hostNegBase = payload.parameters?.v4_negative_prompt?.caption?.base_caption
+            ?? payload.parameters?.negative_prompt ?? '';
+        let existingNegBase;
+        if (isV5Medium) {
+            // V5 Medium 锁定官方固定 Heavy 负面预设，绝不混入或覆盖自定义/场景负面词
+            existingNegBase = hostNegBase;
+        } else if (manga) {
+            // 漫画模式保持显式覆写语义（支持单页清空/隔离主控制台普通负面词，避免把非漫画排除词带入漫画页）
+            existingNegBase = negative !== undefined ? negative : hostNegBase;
+        } else {
+            // 普通 SDT：完整保留宿主全局负面词与 prompt-presets 预设负面词，与场景负面词按顶层逗号合并并去重
+            existingNegBase = negative !== undefined ? mergeNegativePrompts(hostNegBase, negative) : hostNegBase;
+        }
 
         // Retain the host prompt and any prefixes assembled by earlier hooks.
         const baseCaptionFinal = payload.input;
 
-        // 【优化】根据官方文档：生成 H 内容时，需从 UC 中移除 nsfw，否则内容会被抑制
-        if (/(nsfw|sex|vaginal|penis|pussy|nudity)/i.test(baseCaptionFinal)) {
-            existingNegBase = existingNegBase.replace(/(?:^|,)\s*nsfw\s*(?=$|,)/gi, ',');
-            existingNegBase = existingNegBase.replace(/^,+|,+$/g, '').replace(/,+/g, ','); // cleanup
+        // 【优化】根据官方文档：生成 H 内容时，需从 UC 中移除 nsfw，否则内容会被抑制（同时检查场景与多角色正面词）
+        const allPositiveText = [baseCaptionFinal, ...charCaptions.map(c => c.char_caption)].filter(Boolean).join(', ');
+        if (/(?:^|[\s,({\[])(?:nsfw|sex|vaginal|penis|pussy|nudity)\b/i.test(allPositiveText)) {
+            existingNegBase = splitTopLevelNegativeTags(existingNegBase)
+                .filter(tag => !/^nsfw$/i.test(tag.replace(/[{}[\]()]/g, '').trim()))
+                .join(', ');
         }
 
+        // 同步回写 negative_prompt 与 v4_negative_prompt.caption.base_caption，保证双字段严格一致
+        payload.parameters.negative_prompt = existingNegBase;
         payload.parameters.v4_prompt = {
             caption: { base_caption: baseCaptionFinal, char_captions: charCaptions },
             use_coords: useCoords,
